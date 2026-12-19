@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f8f8fb">
+  <title>AufnahmeStudio — Browser-Audio-, Transkriptions- &amp; Screen-Recording-Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23613bd6'/%3E%3Crect x='19' y='11' width='10' height='17' rx='5' fill='%23fff'/%3E%3Cpath d='M14 23a10 10 0 0 0 20 0M24 33v5M19 38h10' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f8f8fb;
+      --surface: #ffffff;
+      --ink: #221e32;
+      --sub: #666376;
+      --brand: #613bd6;
+      --accent: #6b45e7;
+      --deep: #4a29b7;
+      --pale: #f1edff;
+      --edge: #e5e3eb;
+      --teal: #12624e;
+      --teal-bg: #e8f5f1;
+      --error: #ab2450;
+      --error-bg: #fdecf1;
+      --shadow: 0 6px 20px #2920440a, 0 1px 3px #20134508;
+      --radius: 14px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.5; font-size: 15px; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button {
+      cursor: pointer; border: 1px solid var(--edge); background: var(--surface);
+      border-radius: 10px; padding: 8px 13px; font-weight: 600; font-size: 13.5px;
+      display: inline-flex; align-items: center; gap: 6px; transition: background .15s, border-color .15s, color .15s;
+    }
+    button:hover { border-color: var(--brand); color: var(--brand); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .btn-primary:hover { background: var(--deep); border-color: var(--deep); color: #fff; }
+    .btn-pale { background: var(--pale); color: var(--brand); border-color: transparent; }
+    .btn-pale:hover { background: #e5dcff; color: var(--deep); }
+    .btn-danger { color: var(--error); border-color: #f3cdd8; background: var(--error-bg); }
+    .btn-danger:hover { background: var(--error); color: #fff; border-color: var(--error); }
+    .btn-sm { padding: 5px 9px; font-size: 12.5px; border-radius: 8px; }
+    input[type="text"], select, textarea {
+      width: 100%; padding: 8px 11px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface);
+    }
+    label.lbl { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .03em; }
+    .mono { font-family: var(--mono); }
+
+    header.topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--edge); padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 9px; background: var(--brand); color: #fff; display: grid; place-items: center; }
+    .brand h1 { margin: 0; font-size: 16px; line-height: 1.2; }
+    .brand .sub { font-size: 12px; color: var(--sub); }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--teal-bg); color: var(--teal); font-variant-numeric: tabular-nums; }
+    .pill.rec { background: var(--error-bg); color: var(--error); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+    main.wrap { max-width: 1280px; margin: 0 auto; padding: 18px 20px; }
+    .studio-grid { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
+    .card { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; }
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .divider { border: 0; border-top: 1px solid var(--edge); margin: 10px 0; }
+
+    canvas#vizCanvas {
+      width: 100%; height: 130px; display: block;
+      background: #faf9fe; border: 1px solid var(--edge); border-radius: 12px;
+    }
+    video#livePreview, video#playerVideo {
+      width: 100%; max-height: 300px; border-radius: 12px; background: #141122; display: block;
+    }
+    audio#playerAudio { width: 100%; }
+
+    .lib-list { display: flex; flex-direction: column; gap: 8px; max-height: 540px; overflow-y: auto; }
+    .lib-item {
+      border: 1px solid var(--edge); border-radius: 11px; padding: 10px 12px;
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .lib-item:hover { border-color: #c5b6f5; }
+    .lib-item.active { border-color: var(--brand); background: var(--pale); }
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--pale); color: var(--brand); }
+    .lib-item.active .badge { background: #fff; }
+
+    .seg-list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+    .seg-row {
+      display: flex; gap: 8px; align-items: flex-start;
+      padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface);
+    }
+    .ts-btn {
+      font-family: var(--mono); font-size: 12px; padding: 4px 8px;
+      background: var(--pale); color: var(--brand); border-color: transparent; flex-shrink: 0;
+    }
+    .chap-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .notice { padding: 9px 12px; border-radius: 10px; background: var(--pale); color: var(--deep); font-size: 13px; }
+    .interim { font-style: italic; color: var(--sub); font-size: 13.5px; min-height: 20px; }
+
+    dialog {
+      border: 1px solid var(--edge); border-radius: 16px; padding: 0;
+      max-width: 560px; width: calc(100% - 28px);
+      box-shadow: 0 24px 60px #221e322e; background: var(--surface); color: var(--ink);
+    }
+    dialog::backdrop { background: rgba(34, 30, 50, 0.42); backdrop-filter: blur(2px); }
+    .dlg-head { padding: 15px 18px; border-bottom: 1px solid var(--edge); display: flex; align-items: center; justify-content: space-between; }
+    .dlg-head h2 { margin: 0; font-size: 16.5px; }
+    .dlg-body { padding: 16px 18px; }
+
+    footer.legal {
+      max-width: 1280px; margin: 20px auto 30px; padding: 0 20px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      color: var(--sub); font-size: 12.5px;
+    }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: var(--ink); color: #fff;
+      padding: 10px 16px; border-radius: 10px; font-size: 13.5px;
+      box-shadow: 0 10px 28px #221e3238; opacity: 0; transform: translateY(8px);
+      pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 960px) { .studio-grid { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    @media print {
+      header.topbar, .no-print, footer.legal, canvas, video, audio { display: none !important; }
+      body { background: #fff; }
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>
+        </svg>
+      </div>
+      <div>
+        <h1>AufnahmeStudio</h1>
+        <div class="sub">Audio, Bildschirm, Live-Wellenform &amp; Transkription</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <span class="pill" id="recStatusPill"><span class="dot"></span> Bereit</span>
+      <button type="button" id="btnPrint" class="no-print" onclick="window.print()">Transkript drucken</button>
+      <button type="button" id="btnPrivacy">Datenschutz &amp; Lizenz</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="studio-grid">
+      <!-- LEFT: RECORDINGS LIBRARY -->
+      <aside class="card stack no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Aufnahmen (<span id="libCount">0</span>)</strong>
+          <span style="font-size:12px;color:var(--sub)">IndexedDB</span>
+        </div>
+        <div class="lib-list" id="libList"></div>
+      </aside>
+
+      <!-- RIGHT: RECORDER + PLAYER + TRANSCRIPT -->
+      <section class="stack">
+        <!-- RECORDER PANEL -->
+        <div class="card stack no-print">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <strong>Aufnahme-Konsole (MediaRecorder &amp; Web Audio API)</strong>
+            <div style="display:flex;gap:6px">
+              <button type="button" id="vizWaveBtn" class="btn-sm btn-pale">Wellenform</button>
+              <button type="button" id="vizFreqBtn" class="btn-sm">Frequenzen</button>
+            </div>
+          </div>
+
+          <canvas id="vizCanvas" width="800" height="130" aria-label="Live Audio Visualisierung"></canvas>
+          <video id="livePreview" autoplay muted playsinline hidden></video>
+
+          <div class="row">
+            <button type="button" id="btnRecAudio" class="btn-primary">Mikrofon aufnehmen</button>
+            <button type="button" id="btnRecScreen" class="btn-pale">Bildschirm + Audio aufnehmen</button>
+            <button type="button" id="btnPauseRec" disabled>Pause</button>
+            <button type="button" id="btnStopRec" class="btn-danger" disabled>Stoppen &amp; Speichern</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:auto">
+              <input type="checkbox" id="chkSpeech" checked style="accent-color:var(--brand)">
+              Live-Transkription (DE)
+            </label>
+          </div>
+          <div id="speechNotice" class="notice" hidden></div>
+          <div id="liveInterim" class="interim"></div>
+        </div>
+
+        <!-- ACTIVE RECORDING WORKSPACE -->
+        <div class="card stack" id="workspaceCard">
+          <div class="row" style="justify-content:space-between">
+            <div style="flex:1;min-width:220px">
+              <label class="lbl" for="recTitleInput">Titel der Aufnahme</label>
+              <input id="recTitleInput" type="text">
+            </div>
+            <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;padding-top:18px">
+              <button type="button" id="btnDlWebm" class="btn-sm btn-pale">Original (.webm/.wav)</button>
+              <button type="button" id="btnDlWav" class="btn-sm">Als .wav exportieren</button>
+              <button type="button" id="btnDelRec" class="btn-sm btn-danger">Löschen</button>
+            </div>
+          </div>
+
+          <div class="no-print stack" style="gap:8px">
+            <video id="playerVideo" controls hidden></video>
+            <audio id="playerAudio" controls hidden></audio>
+            <div class="row" style="justify-content:space-between">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span style="font-size:12.5px;color:var(--sub);font-weight:700">Tempo:</span>
+                <button type="button" class="btn-sm" data-speed="0.75">0.75×</button>
+                <button type="button" class="btn-sm btn-pale" data-speed="1">1×</button>
+                <button type="button" class="btn-sm" data-speed="1.25">1.25×</button>
+                <button type="button" class="btn-sm" data-speed="1.5">1.5×</button>
+                <button type="button" class="btn-sm" data-speed="2">2×</button>
+              </div>
+              <button type="button" id="btnAddChapter" class="btn-sm btn-pale">+ Kapitelmarke bei aktueller Position</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="lbl">Kapitelmarken (Klick springt im Player)</div>
+            <div class="chap-chips" id="chapterList"></div>
+          </div>
+
+          <hr class="divider">
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <strong>Zeitgestempeltes Transkript</strong>
+            <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" id="btnExpSrt" class="btn-sm btn-pale">Export .srt</button>
+              <button type="button" id="btnExpVtt" class="btn-sm btn-pale">Export .vtt</button>
+              <button type="button" id="btnExpMd" class="btn-sm btn-pale">Export .md</button>
+            </div>
+          </div>
+
+          <div class="seg-list" id="transcriptList"></div>
+
+          <div class="row no-print">
+            <input id="newSegText" type="text" placeholder="Neue Transkript-Zeile am aktuellen Zeitstempel hinzufügen..." style="flex:1">
+            <button type="button" id="btnAddSeg" class="btn-primary btn-sm">+ Zeile mit Zeitstempel</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="legal">
+    <div>AufnahmeStudio · 100 % lokal im Browser (IndexedDB) · MediaRecorder, Web Audio &amp; Web Speech API</div>
+    <div>MIT-Lizenz · Zero-Dependency</div>
+  </footer>
+
+  <dialog id="privacyDialog">
+    <div class="dlg-head">
+      <h2>Datenschutz &amp; MIT-Lizenz</h2>
+      <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">Schließen</button>
+    </div>
+    <div class="dlg-body stack" style="font-size:13.5px">
+      <p><strong>Local-First:</strong> Alle Audio- und Bildschirmaufnahmen werden ausschließlich lokal als Blobs in deiner Browser-IndexedDB gespeichert.</p>
+      <p><strong>Web Speech API:</strong> Falls aktiviert, nutzt die Live-Transkription die im Browser integrierte Spracherkennung. Ohne Aktivierung erfolgt keinerlei externe Verarbeitung.</p>
+      <p><strong>Lizenz:</strong> MIT License — Copyright (c) 2026.</p>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const uid = () => (crypto && crypto.randomUUID) ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const pad2 = (n) => String(Math.floor(n)).padStart(2, "0");
+
+    function fmtSec(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      return pad2(s / 60) + ":" + pad2(s % 60);
+    }
+    function fmtSrtTime(sec, sep) {
+      const ms = Math.floor(((sec || 0) % 1) * 1000);
+      const total = Math.floor(sec || 0);
+      const hh = pad2(total / 3600);
+      const mm = pad2((total % 3600) / 60);
+      const ss = pad2(total % 60);
+      return hh + ":" + mm + ":" + ss + sep + String(ms).padStart(3, "0");
+    }
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    // --- IndexedDB for Blobs ---
+    const DB_NAME = "aufnahmestudio-db";
+    function openDB() {
+      return new Promise((res, rej) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("recordings", { keyPath: "id" });
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    }
+    async function dbAll() {
+      try {
+        const db = await openDB();
+        return await new Promise((res, rej) => {
+          const r = db.transaction("recordings", "readonly").objectStore("recordings").getAll();
+          r.onsuccess = () => res((r.result || []).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+          r.onerror = () => rej(r.error);
+        });
+      } catch { return []; }
+    }
+    async function dbPut(rec) {
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction("recordings", "readwrite");
+          tx.objectStore("recordings").put(rec);
+          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+        });
+      } catch {}
+    }
+    async function dbDel(id) {
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction("recordings", "readwrite");
+          tx.objectStore("recordings").delete(id);
+          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+        });
+      } catch {}
+    }
+
+    // --- Pure JS PCM WAV Encoder (for Demo Audio & .wav Export) ---
+    function encodeWavFromFloat32(samples, sampleRate) {
+      const buf = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buf);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // Mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++, offset += 2) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return new Blob([buf], { type: "audio/wav" });
+    }
+
+    function createDemoAudioBlob() {
+      const sr = 22050, dur = 6, len = sr * dur;
+      const data = new Float32Array(len);
+      const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63];
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const noteIdx = Math.min(notes.length - 1, Math.floor(t));
+        const localT = t - noteIdx;
+        const env = Math.sin(Math.min(1, localT * 10) * Math.PI / 2) * Math.exp(-localT * 2.2);
+        data[i] = 0.28 * env * (Math.sin(2 * Math.PI * notes[noteIdx] * t) + 0.3 * Math.sin(4 * Math.PI * notes[noteIdx] * t));
+      }
+      return encodeWavFromFloat32(data, sr);
+    }
+
+    function makeDemoRecording() {
+      return {
+        id: "rec-demo-1",
+        title: "Demo: Wochen-Briefing & Produkt-Notiz (Beispiel)",
+        kind: "audio",
+        mimeType: "audio/wav",
+        duration: 6,
+        createdAt: new Date().toISOString(),
+        blob: createDemoAudioBlob(),
+        chapters: [
+          { id: "ch-1", time: 0, label: "Intro & Begrüßung" },
+          { id: "ch-2", time: 2, label: "Kernziele Q1" },
+          { id: "ch-3", time: 4, label: "Nächste Schritte" }
+        ],
+        transcript: [
+          { id: "t-1", start: 0, end: 2, text: "Willkommen im AufnahmeStudio — diese Demo-Aufnahme demonstriert Player, Kapitelmarken und Export." },
+          { id: "t-2", start: 2, end: 4, text: "Klicke auf einen Zeitstempel, um direkt an diese Stelle zu springen, oder starte oben deine eigene Mikrofon- oder Bildschirm-Aufnahme." },
+          { id: "t-3", start: 4, end: 6, text: "Alle Transkripte lassen sich direkt als SRT, WebVTT oder Markdown exportieren." }
+        ]
+      };
+    }
+
+    // --- State ---
+    let state = {
+      recordings: [],
+      selectedId: null,
+      vizMode: "wave",
+      recording: false,
+      paused: false,
+      recStartTime: 0,
+      recElapsed: 0,
+      liveTranscript: []
+    };
+
+    let mediaRecorder = null;
+    let activeStream = null;
+    let audioCtx = null;
+    let analyser = null;
+    let rafId = null;
+    let recChunks = [];
+    let recKind = "audio";
+    let timerInterval = null;
+    let speechRec = null;
+    let currentObjectUrl = null;
+    const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("audio-screen-studio-sync") : null;
+
+    if (bc) {
+      bc.onmessage = async () => {
+        state.recordings = await dbAll();
+        renderLibrary();
+      };
+    }
+
+    function getActivePlayer() {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec) return null;
+      return rec.kind === "screen" ? document.getElementById("playerVideo") : document.getElementById("playerAudio");
+    }
+
+    // --- Canvas Visualizer ---
+    function drawVisualizer() {
+      const canvas = document.getElementById("vizCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (analyser && state.recording && !state.paused) {
+        if (state.vizMode === "wave") {
+          const buf = new Uint8Array(analyser.fftSize);
+          analyser.getByteTimeDomainData(buf);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#613bd6";
+          ctx.beginPath();
+          const slice = w / buf.length;
+          for (let i = 0; i < buf.length; i++) {
+            const v = buf[i] / 128.0;
+            const y = (v * h) / 2;
+            if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * slice, y);
+          }
+          ctx.stroke();
+        } else {
+          const buf = new Uint8Array(analyser.frequencyBinCount);
+          analyser.getByteFrequencyData(buf);
+          const bars = 48;
+          const step = Math.floor(buf.length / bars);
+          const bw = (w - 20) / bars;
+          for (let i = 0; i < bars; i++) {
+            const val = buf[i * step] / 255;
+            const bh = Math.max(4, val * (h - 18));
+            ctx.fillStyle = i % 2 === 0 ? "#613bd6" : "#6b45e7";
+            ctx.fillRect(10 + i * bw, h - bh - 8, bw - 3, bh);
+          }
+        }
+      } else {
+        // Calm idle baseline
+        ctx.strokeStyle = "#e5e3eb";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(16, h / 2);
+        ctx.lineTo(w - 16, h / 2);
+        ctx.stroke();
+        ctx.fillStyle = "#666376";
+        ctx.font = "13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(state.paused ? "Aufnahme pausiert" : "Bereit für Mikrofon- oder Bildschirmaufnahme (Web Audio Visualizer)", w / 2, h / 2 - 12);
+      }
+      rafId = requestAnimationFrame(drawVisualizer);
+    }
+
+    // --- Recording Logic ---
+    async function startRecording(kind) {
+      try {
+        recKind = kind;
+        recChunks = [];
+        state.liveTranscript = [];
+        document.getElementById("liveInterim").textContent = "";
+
+        if (kind === "audio") {
+          activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } else {
+          const disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+          let mic = null;
+          try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {}
+          if (mic && disp.getAudioTracks().length) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const dest = audioCtx.createMediaStreamDestination();
+            audioCtx.createMediaStreamSource(disp).connect(dest);
+            audioCtx.createMediaStreamSource(mic).connect(dest);
+            activeStream = new MediaStream([...disp.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+          } else if (mic) {
+            activeStream = new MediaStream([...disp.getVideoTracks(), ...mic.getAudioTracks()]);
+          } else {
+            activeStream = disp;
+          }
+          const preview = document.getElementById("livePreview");
+          preview.srcObject = activeStream;
+          preview.hidden = false;
+        }
+
+        // Attach Web Audio Analyser if audio track exists
+        if (activeStream.getAudioTracks().length) {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = audioCtx.createMediaStreamSource(activeStream);
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 2048;
+          src.connect(analyser);
+        }
+
+        const mime = kind === "screen"
+          ? (MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus") ? "video/webm;codecs=vp9,opus" : "video/webm")
+          : (MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm");
+
+        mediaRecorder = new MediaRecorder(activeStream, mime ? { mimeType: mime } : undefined);
+        mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+        mediaRecorder.onstop = finalizeRecording;
+        mediaRecorder.start(250);
+
+        state.recording = true;
+        state.paused = false;
+        state.recStartTime = Date.now();
+        state.recElapsed = 0;
+
+        document.getElementById("btnRecAudio").disabled = true;
+        document.getElementById("btnRecScreen").disabled = true;
+        document.getElementById("btnPauseRec").disabled = false;
+        document.getElementById("btnStopRec").disabled = false;
+
+        const pill = document.getElementById("recStatusPill");
+        pill.className = "pill rec";
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          if (!state.paused) state.recElapsed = (Date.now() - state.recStartTime) / 1000;
+          pill.innerHTML = '<span class="dot"></span> REC ' + fmtSec(state.recElapsed);
+        }, 250);
+
+        startSpeechIfEnabled();
+        showToast(kind === "screen" ? "Bildschirmaufnahme gestartet" : "Mikrofonaufnahme gestartet");
+      } catch (e) {
+        showToast("Aufnahme konnte nicht gestartet werden: " + e.message);
+        cleanupStream();
+      }
+    }
+
+    function startSpeechIfEnabled() {
+      const notice = document.getElementById("speechNotice");
+      notice.hidden = true;
+      if (!document.getElementById("chkSpeech").checked) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        notice.textContent = "Hinweis: Dieser Browser unterstützt keine Web Speech API. Du kannst das Transkript jederzeit manuell mit Zeitstempeln erfassen.";
+        notice.hidden = false;
+        return;
+      }
+      speechRec = new SR();
+      speechRec.lang = "de-DE";
+      speechRec.continuous = true;
+      speechRec.interimResults = true;
+      speechRec.onresult = (ev) => {
+        let interim = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const txt = ev.results[i][0].transcript.trim();
+          if (ev.results[i].isFinal && txt) {
+            const nowSec = Math.max(0, Math.floor(state.recElapsed));
+            state.liveTranscript.push({ id: uid(), start: Math.max(0, nowSec - 2), end: nowSec + 1, text: txt });
+          } else {
+            interim += txt + " ";
+          }
+        }
+        document.getElementById("liveInterim").textContent = interim ? ("Erkannt: " + interim) : "";
+      };
+      try { speechRec.start(); } catch {}
+    }
+
+    function cleanupStream() {
+      if (speechRec) { try { speechRec.stop(); } catch {} speechRec = null; }
+      if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
+      if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; analyser = null; }
+      const preview = document.getElementById("livePreview");
+      preview.srcObject = null;
+      preview.hidden = true;
+      clearInterval(timerInterval);
+      state.recording = false;
+      state.paused = false;
+      document.getElementById("btnRecAudio").disabled = false;
+      document.getElementById("btnRecScreen").disabled = false;
+      document.getElementById("btnPauseRec").disabled = true;
+      document.getElementById("btnPauseRec").textContent = "Pause";
+      document.getElementById("btnStopRec").disabled = true;
+      const pill = document.getElementById("recStatusPill");
+      pill.className = "pill";
+      pill.innerHTML = '<span class="dot"></span> Bereit';
+      document.getElementById("liveInterim").textContent = "";
+    }
+
+    async function finalizeRecording() {
+      const mime = (mediaRecorder && mediaRecorder.mimeType) || (recKind === "screen" ? "video/webm" : "audio/webm");
+      const blob = new Blob(recChunks, { type: mime });
+      const rec = {
+        id: uid(),
+        title: (recKind === "screen" ? "Bildschirmaufnahme " : "Audio-Aufnahme ") + new Date().toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }),
+        kind: recKind,
+        mimeType: mime,
+        duration: Math.max(1, Math.round(state.recElapsed)),
+        createdAt: new Date().toISOString(),
+        blob,
+        chapters: [{ id: uid(), time: 0, label: "Start" }],
+        transcript: state.liveTranscript.length ? state.liveTranscript : []
+      };
+      cleanupStream();
+      await dbPut(rec);
+      state.recordings.unshift(rec);
+      state.selectedId = rec.id;
+      if (bc) bc.postMessage({ type: "refresh" });
+      renderLibrary();
+      renderWorkspace();
+      showToast("Aufnahme lokal in IndexedDB gespeichert");
+    }
+
+    // --- Render Library & Workspace ---
+    function renderLibrary() {
+      document.getElementById("libCount").textContent = String(state.recordings.length);
+      const box = document.getElementById("libList");
+      if (!state.recordings.length) {
+        box.innerHTML = '<div style="color:var(--sub);font-size:13px">Noch keine Aufnahmen vorhanden.</div>';
+        return;
+      }
+      box.innerHTML = state.recordings.map(r =>
+        '<div class="lib-item' + (r.id === state.selectedId ? " active" : "") + '" data-rec="' + esc(r.id) + '">' +
+          '<div style="font-weight:700;font-size:13.5px">' + esc(r.title) + '</div>' +
+          '<div style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;color:var(--sub)">' +
+            '<span class="badge">' + (r.kind === "screen" ? "Bildschirm" : "Audio") + '</span>' +
+            '<span>' + fmtSec(r.duration) + '</span>' +
+            '<span>· ' + (r.transcript ? r.transcript.length : 0) + ' Zeilen</span>' +
+          '</div>' +
+        '</div>'
+      ).join("");
+      box.querySelectorAll("[data-rec]").forEach(el => el.onclick = () => {
+        state.selectedId = el.dataset.rec;
+        renderLibrary();
+        renderWorkspace();
+      });
+    }
+
+    function renderWorkspace() {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      const card = document.getElementById("workspaceCard");
+      if (!rec) { card.hidden = true; return; }
+      card.hidden = false;
+      document.getElementById("recTitleInput").value = rec.title || "";
+
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = rec.blob ? URL.createObjectURL(rec.blob) : null;
+      const vid = document.getElementById("playerVideo");
+      const aud = document.getElementById("playerAudio");
+      if (rec.kind === "screen") {
+        aud.hidden = true; aud.src = "";
+        vid.hidden = false; vid.src = currentObjectUrl || "";
+      } else {
+        vid.hidden = true; vid.src = "";
+        aud.hidden = false; aud.src = currentObjectUrl || "";
+      }
+
+      // Chapters
+      const chBox = document.getElementById("chapterList");
+      const chaps = (rec.chapters || []).sort((a, b) => a.time - b.time);
+      chBox.innerHTML = chaps.length ? chaps.map(c =>
+        '<button type="button" class="btn-sm btn-pale" data-jump="' + c.time + '">' + fmtSec(c.time) + ' · ' + esc(c.label) + '</button>'
+      ).join("") : '<span style="font-size:13px;color:var(--sub)">Noch keine Kapitelmarken.</span>';
+      chBox.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => jumpTo(Number(b.dataset.jump)));
+
+      // Transcript
+      const tBox = document.getElementById("transcriptList");
+      const segs = (rec.transcript || []).sort((a, b) => a.start - b.start);
+      tBox.innerHTML = segs.length ? segs.map(s =>
+        '<div class="seg-row">' +
+          '<button type="button" class="ts-btn" data-jump="' + s.start + '">' + fmtSec(s.start) + '</button>' +
+          '<input type="text" value="' + esc(s.text) + '" data-seg-edit="' + esc(s.id) + '" style="flex:1;padding:5px 8px">' +
+          '<button type="button" class="btn-sm no-print" data-seg-del="' + esc(s.id) + '" title="Zeile löschen">✕</button>' +
+        '</div>'
+      ).join("") : '<div style="color:var(--sub);font-size:13px">Noch kein Transkript. Füge unten eine zeitgestempelte Zeile hinzu oder nutze die Live-Transkription.</div>';
+
+      tBox.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => jumpTo(Number(b.dataset.jump)));
+      tBox.querySelectorAll("[data-seg-edit]").forEach(inp => inp.onchange = async () => {
+        const seg = rec.transcript.find(x => x.id === inp.dataset.segEdit);
+        if (seg) { seg.text = inp.value; await dbPut(rec); }
+      });
+      tBox.querySelectorAll("[data-seg-del]").forEach(btn => btn.onclick = async () => {
+        rec.transcript = rec.transcript.filter(x => x.id !== btn.dataset.segDel);
+        await dbPut(rec);
+        renderWorkspace();
+      });
+    }
+
+    function jumpTo(sec) {
+      const p = getActivePlayer();
+      if (!p) return;
+      p.currentTime = sec;
+      p.play().catch(() => {});
+    }
+
+    function downloadFile(name, blobOrText, mime) {
+      const blob = blobOrText instanceof Blob ? blobOrText : new Blob([blobOrText], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    }
+
+    // --- Event Bindings ---
+    document.getElementById("vizWaveBtn").onclick = () => {
+      state.vizMode = "wave";
+      document.getElementById("vizWaveBtn").className = "btn-sm btn-pale";
+      document.getElementById("vizFreqBtn").className = "btn-sm";
+    };
+    document.getElementById("vizFreqBtn").onclick = () => {
+      state.vizMode = "freq";
+      document.getElementById("vizFreqBtn").className = "btn-sm btn-pale";
+      document.getElementById("vizWaveBtn").className = "btn-sm";
+    };
+
+    document.getElementById("btnRecAudio").onclick = () => startRecording("audio");
+    document.getElementById("btnRecScreen").onclick = () => startRecording("screen");
+    document.getElementById("btnPauseRec").onclick = () => {
+      if (!mediaRecorder) return;
+      if (state.paused) {
+        mediaRecorder.resume();
+        state.paused = false;
+        state.recStartTime = Date.now() - state.recElapsed * 1000;
+        document.getElementById("btnPauseRec").textContent = "Pause";
+      } else {
+        mediaRecorder.pause();
+        state.paused = true;
+        document.getElementById("btnPauseRec").textContent = "Fortsetzen";
+      }
+    };
+    document.getElementById("btnStopRec").onclick = () => {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+    };
+
+    document.getElementById("recTitleInput").onchange = async (e) => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec) return;
+      rec.title = e.target.value.trim() || "Ohne Titel";
+      await dbPut(rec);
+      renderLibrary();
+    };
+
+    document.querySelectorAll("[data-speed]").forEach(btn => btn.onclick = () => {
+      const spd = Number(btn.dataset.speed);
+      const p = getActivePlayer();
+      if (p) p.playbackRate = spd;
+      document.querySelectorAll("[data-speed]").forEach(b => b.className = "btn-sm" + (b === btn ? " btn-pale" : ""));
+    });
+
+    document.getElementById("btnAddChapter").onclick = async () => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec) return;
+      const p = getActivePlayer();
+      const t = p ? Math.floor(p.currentTime || 0) : 0;
+      const label = prompt("Name der Kapitelmarke bei " + fmtSec(t) + ":", "Kapitel " + ((rec.chapters || []).length + 1));
+      if (!label) return;
+      rec.chapters = rec.chapters || [];
+      rec.chapters.push({ id: uid(), time: t, label: label.trim() });
+      await dbPut(rec);
+      renderWorkspace();
+    };
+
+    document.getElementById("btnAddSeg").onclick = async () => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      const inp = document.getElementById("newSegText");
+      const txt = inp.value.trim();
+      if (!rec || !txt) return;
+      const p = getActivePlayer();
+      const t = p ? Math.floor(p.currentTime || 0) : 0;
+      rec.transcript = rec.transcript || [];
+      rec.transcript.push({ id: uid(), start: t, end: t + 3, text: txt });
+      inp.value = "";
+      await dbPut(rec);
+      renderLibrary();
+      renderWorkspace();
+    };
+
+    document.getElementById("btnDlWebm").onclick = () => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec || !rec.blob) return;
+      const ext = rec.mimeType && rec.mimeType.includes("wav") ? ".wav" : ".webm";
+      downloadFile((rec.title || "aufnahme").replace(/[^a-zA-Z0-9_-]/g, "_") + ext, rec.blob);
+    };
+
+    document.getElementById("btnDlWav").onclick = async () => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec || !rec.blob) return;
+      if (rec.mimeType && rec.mimeType.includes("wav")) {
+        downloadFile((rec.title || "aufnahme").replace(/[^a-zA-Z0-9_-]/g, "_") + ".wav", rec.blob);
+        return;
+      }
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const ab = await ctx.decodeAudioData(await rec.blob.arrayBuffer());
+        const wav = encodeWavFromFloat32(ab.getChannelData(0), ab.sampleRate);
+        ctx.close();
+        downloadFile((rec.title || "aufnahme").replace(/[^a-zA-Z0-9_-]/g, "_") + ".wav", wav);
+        showToast("WAV erfolgreich konvertiert & geladen");
+      } catch { showToast("WAV-Konvertierung für dieses Format nicht verfügbar — nutze Original-Download."); }
+    };
+
+    document.getElementById("btnDelRec").onclick = async () => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec || !confirm("Aufnahme unwiderruflich löschen?")) return;
+      await dbDel(rec.id);
+      state.recordings = state.recordings.filter(r => r.id !== rec.id);
+      state.selectedId = state.recordings[0] ? state.recordings[0].id : null;
+      renderLibrary();
+      renderWorkspace();
+      showToast("Aufnahme gelöscht");
+    };
+
+    document.getElementById("btnExpSrt").onclick = () => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec) return;
+      const srt = (rec.transcript || []).map((s, i) => (i + 1) + "\n" + fmtSrtTime(s.start, ",") + " --> " + fmtSrtTime(s.end || s.start + 3, ",") + "\n" + s.text + "\n").join("\n");
+      downloadFile("transkript.srt", srt, "text/plain;charset=utf-8");
+    };
+    document.getElementById("btnExpVtt").onclick = () => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec) return;
+      const vtt = "WEBVTT\n\n" + (rec.transcript || []).map(s => fmtSrtTime(s.start, ".") + " --> " + fmtSrtTime(s.end || s.start + 3, ".") + "\n" + s.text + "\n").join("\n");
+      downloadFile("transkript.vtt", vtt, "text/vtt;charset=utf-8");
+    };
+    document.getElementById("btnExpMd").onclick = () => {
+      const rec = state.recordings.find(r => r.id === state.selectedId);
+      if (!rec) return;
+      const md = "# " + rec.title + "\n\n## Kapitel\n" + (rec.chapters || []).map(c => "- **" + fmtSec(c.time) + "** " + c.label).join("\n") +
+        "\n\n## Transkript\n" + (rec.transcript || []).map(s => "- **[" + fmtSec(s.start) + "]** " + s.text).join("\n");
+      downloadFile("transkript.md", md, "text/markdown;charset=utf-8");
+    };
+
+    document.getElementById("btnPrivacy").onclick = () => document.getElementById("privacyDialog").showModal();
+
+    async function init() {
+      state.recordings = await dbAll();
+      if (!state.recordings.length) {
+        const demo = makeDemoRecording();
+        await dbPut(demo);
+        state.recordings = [demo];
+      }
+      state.selectedId = state.recordings[0].id;
+      renderLibrary();
+      renderWorkspace();
+      drawVisualizer();
+    }
+    init();
+  })();
+  </script>
+</body>
+</html>
