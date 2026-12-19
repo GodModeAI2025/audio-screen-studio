@@ -146,7 +146,65 @@
       body { background: #fff; }
       .studio-grid { grid-template-columns: 1fr; }
     }
-  </style>
+
+    [hidden]{display:none!important}
+    :root{--signal:#633bd3;--key:#5536c5;--onkey:white;--ring:#502bb1}
+    :focus-visible{outline:3px solid var(--ring)!important;outline-offset:3px}
+    :is(button,input,textarea,select){max-width:100%;min-width:0}
+    button{touch-action:manipulation;justify-content:center;overflow-wrap:anywhere;transition:background-color .14s,transform .15s}
+    button:active:not(:disabled){transform:scale(.97);filter:brightness(.91);transition:none}
+    button:disabled{cursor:default}
+    dialog{max-width:calc(100vw - 20px)!important;max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--surface)}
+    :is(.card,.stack,.brand,header>*,nav,.row>*,.api-grid>*,.doc-grid>*,.builder-grid>*,.slide-grid>*,.poll-grid>*,main,section,aside){min-width:0;overflow-wrap:anywhere}
+    .card,nav,.brand,canvas,audio,video{max-width:100%}
+    nav.tabs,nav.view-tabs{flex-wrap:wrap;max-width:100%}
+    nav button[aria-selected=true]{font-weight:700}
+    .stage-title{color:var(--key)!important}
+    .brand h1{letter-spacing:-.02em}
+    .field-item,.field-row,.cal-nav,.top-actions,.toolbar{flex-wrap:wrap}
+    @media screen and (max-width:980px){
+      header.topbar,body>header{position:relative!important;top:auto;padding:10px 12px}
+      main.wrap,body>main{padding:12px}
+      .card{padding:14px}
+      .doc-grid,.slide-grid,.api-grid,.builder-grid,.poll-grid{grid-template-columns:minmax(0,1fr)}
+      .row>*{min-width:min(100%,165px)!important}
+      .brand{flex-wrap:wrap}
+      nav.tabs,nav.view-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));width:100%}
+      nav.tabs button,nav.view-tabs button{white-space:normal;padding:6px;line-height:1.25}
+      #workbookTitle{width:min(100%,15rem)!important}
+      .card:has(table),.card:has(canvas),.card:has(.month-grid){overflow-x:auto}
+      .scale-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+      .slide-form{grid-template-columns:minmax(0,1fr)}
+    }
+    @media (pointer:coarse),(max-width:600px){
+      button,select,input:not([type=checkbox],[type=radio],[type=hidden]){min-height:44px}
+      button{min-width:min(44px,100%)}
+      input,select,textarea{font-size:1rem}
+    }
+    @media screen and (prefers-color-scheme:dark){
+      :root{color-scheme:dark;--bg:#14131c;--surface:#201f2c;--ink:#f6f5ff;--sub:#c6c3d6;--edge:#535164;--brand:#cabaff;--accent:#cdbfff;--deep:#e7dfff;--pale:#383059;--key:#d0c0ff;--ring:#e8c9ff;--teal:#7ce6ce;--teal-bg:#133e38;--teal-pale:#133e38;--error:#ffa7be;--error-pale:#53213a;--error-bg:#53213a;--amber:#ffd993;--amber-bg:#493413;--warn:#ffd993;--warn-pale:#493413;--blue:#abd2ff;--blue-bg:#1a3459;--sky:#abd2ff;--sky-bg:#1a3459;--shadow:0 2px 6px #0002}
+      body>header,header.topbar,dialog,.card,.panel,nav.tabs button[aria-selected=true],nav.view-tabs button[aria-selected=true],.sidebar,th,td,.stage-col,.kanban-col,.cal-cell,.month-cell,.page,.editor,.day-cell,.lane,.col,.column,.doc-item,.table-wrap{background-color:var(--surface)}
+      :is(.btn-primary,.primary,.brand-icon,.logo,.btn.primary,button.primary,button.active,.btn-p,.active .badge){background:#6741cc!important;color:white!important}
+      input,textarea,select,[contenteditable=true]{background-color:var(--bg);color:var(--ink)}
+      ::placeholder{color:var(--sub)}
+      .btn-pale:hover,button:not(.btn-primary):not(.primary):hover{background:var(--pale);color:var(--deep)}
+      .toast,#toast{background:#39314f;color:white}
+      .slide-canvas,.din-page{color:#211f28}
+    }
+    .field-controls{flex-wrap:wrap;max-width:100%}
+    .field-item>*{min-width:0;max-width:100%}
+    @media screen and (prefers-color-scheme:dark){
+      .month-cell.other,.cal-cell.other,.k-col,table.sheet-grid th,table.sheet-grid th:first-child,table.sheet-grid td:first-child,.field-item.active .field-type-badge{background:var(--bg)!important}
+      .cal-cell.today,table.sheet-grid td.selected,.month-cell:hover,.week-slot:hover,tr:hover td{background:var(--pale)!important}
+      .month-cell.today .day-num,.btn.primary,.btn.active,#btnTimerSave{background:#5135ad!important;color:#fff}
+      #btnTimerSave{background:#14604f!important}
+      button.active small,button[aria-pressed=true] small{color:inherit!important}
+    }
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}button:active{transform:none!important}}
+    @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
+    @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
+    @media print{dialog{overflow:visible;max-height:none;max-width:none}}
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -199,12 +257,15 @@
             <button type="button" id="btnRecAudio" class="btn-primary">Mikrofon aufnehmen</button>
             <button type="button" id="btnRecScreen" class="btn-pale">Bildschirm + Audio aufnehmen</button>
             <button type="button" id="btnPauseRec" disabled>Pause</button>
+            <button type="button" id="discard" hidden>Verwerfen</button>
             <button type="button" id="btnStopRec" class="btn-danger" disabled>Stoppen &amp; Speichern</button>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:auto">
-              <input type="checkbox" id="chkSpeech" checked style="accent-color:var(--brand)">
+              <input type="checkbox" id="chkSpeech" style="accent-color:var(--brand)">
               Live-Transkription (DE)
             </label>
           </div>
+          <label><input id="includeMic" type="checkbox"> Bei Bildschirmaufnahme auch Mikrofon einschalten</label>
+          <div class="notice">Live-Text erfordert ein installiertes deutsches Sprachpaket und lokale Erkennung. Alternativ nach der Aufnahme Text an der Abspielposition ergänzen.</div>
           <div id="speechNotice" class="notice" hidden></div>
           <div id="liveInterim" class="interim"></div>
         </div>
@@ -217,7 +278,7 @@
               <input id="recTitleInput" type="text">
             </div>
             <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;padding-top:18px">
-              <button type="button" id="btnDlWebm" class="btn-sm btn-pale">Original (.webm/.wav)</button>
+              <button type="button" id="btnDlWebm" class="btn-sm btn-pale">Original laden</button>
               <button type="button" id="btnDlWav" class="btn-sm">Als .wav exportieren</button>
               <button type="button" id="btnDelRec" class="btn-sm btn-danger">Löschen</button>
             </div>
@@ -328,20 +389,21 @@
         const db = await openDB();
         return await new Promise((res, rej) => {
           const r = db.transaction("recordings", "readonly").objectStore("recordings").getAll();
-          r.onsuccess = () => res((r.result || []).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+          r.onsuccess = () => res((r.result || []).map(x=>x.blob instanceof ArrayBuffer?{...x,blob:new Blob([x.blob],{type:x.mimeType})}:x).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
           r.onerror = () => rej(r.error);
         });
       } catch { return []; }
     }
     async function dbPut(rec) {
       try {
+        const data=rec.blob instanceof Blob?{...rec,blob:await rec.blob.arrayBuffer()}:rec;
         const db = await openDB();
         await new Promise((res, rej) => {
           const tx = db.transaction("recordings", "readwrite");
-          tx.objectStore("recordings").put(rec);
+          tx.objectStore("recordings").put(data);
           tx.oncomplete = res; tx.onerror = () => rej(tx.error);
         });
-      } catch {}
+      } catch {showToast("Speichern fehlgeschlagen. Bitte die Aufnahme jetzt herunterladen.");return false}return true
     }
     async function dbDel(id) {
       try {
@@ -504,7 +566,14 @@
     }
 
     // --- Recording Logic ---
+    let starting=false, discard=false,inputs=[],run=0;
+    const discardButton=document.getElementById("discard");
+    discardButton.onclick=()=>{if(mediaRecorder?.state!=="inactive"&&confirm("Aufnahme verwerfen?")){discard=true;mediaRecorder.stop()}};
+    window.addEventListener("pagehide",()=>{if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();cleanupStream()});
     async function startRecording(kind) {
+      if(starting||state.recording)return;
+      if(!window.MediaRecorder||!navigator.mediaDevices){showToast("Aufnahme in diesem Browser nicht verfügbar");return}
+      starting=true;discard=false;run++;
       try {
         recKind = kind;
         recChunks = [];
@@ -515,8 +584,9 @@
           activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         } else {
           const disp = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-          let mic = null;
-          try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {}
+          inputs.push(disp);let mic = null;
+          if(document.getElementById("includeMic").checked){mic = await navigator.mediaDevices.getUserMedia({ audio: true });inputs.push(mic)}
+          if(!disp.getVideoTracks().some(t=>t.readyState==="live"))throw Error("Bildschirmfreigabe beendet");
           if (mic && disp.getAudioTracks().length) {
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             const dest = audioCtx.createMediaStreamDestination();
@@ -542,14 +612,13 @@
           src.connect(analyser);
         }
 
-        const mime = kind === "screen"
-          ? (MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus") ? "video/webm;codecs=vp9,opus" : "video/webm")
-          : (MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm");
-
+        const mime=(kind==="screen"?["video/webm;codecs=vp9,opus","video/webm","video/mp4"]:["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"]).find(t=>MediaRecorder.isTypeSupported?.(t));
         mediaRecorder = new MediaRecorder(activeStream, mime ? { mimeType: mime } : undefined);
         mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
         mediaRecorder.onstop = finalizeRecording;
-        mediaRecorder.start(250);
+        mediaRecorder.onerror=()=>{discard=true;cleanupStream();showToast("Aufnahme fehlgeschlagen")};
+        for(const t of (kind==="screen"?activeStream.getVideoTracks():activeStream.getAudioTracks()))t.onended=()=>{if(mediaRecorder.state!=="inactive")mediaRecorder.stop()};
+        mediaRecorder.start(250);starting=false;discardButton.hidden=false;
 
         state.recording = true;
         state.paused = false;
@@ -577,21 +646,31 @@
       }
     }
 
-    function startSpeechIfEnabled() {
+    async function startSpeechIfEnabled() {
+      const token=run;
       const notice = document.getElementById("speechNotice");
       notice.hidden = true;
       if (!document.getElementById("chkSpeech").checked) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
+      if(!SR||!("processLocally" in SR.prototype)||typeof SR.available!=="function"){
         notice.textContent = "Hinweis: Dieser Browser unterstützt keine Web Speech API. Du kannst das Transkript jederzeit manuell mit Zeitstempeln erfassen.";
         notice.hidden = false;
         return;
       }
-      speechRec = new SR();
+      const unavailable=()=>{notice.textContent="Lokale Spracherkennung nicht verfügbar. Ergänze das Transkript manuell.";notice.hidden=false};
+      try{
+        const status=await SR.available({langs:["de-DE"],processLocally:true});
+        if(token!==run||!state.recording||state.paused)return;
+        if(status!=="available")return unavailable();
+        speechRec=new SR();speechRec.processLocally=true;
+        if(speechRec.processLocally!==true)return unavailable();
+        speechRec.onerror=unavailable;
+      }catch{return unavailable()}
       speechRec.lang = "de-DE";
       speechRec.continuous = true;
       speechRec.interimResults = true;
       speechRec.onresult = (ev) => {
+        if(token!==run||!state.recording||state.paused)return;
         let interim = "";
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const txt = ev.results[i][0].transcript.trim();
@@ -604,10 +683,12 @@
         }
         document.getElementById("liveInterim").textContent = interim ? ("Erkannt: " + interim) : "";
       };
-      try { speechRec.start(); } catch {}
+      try { speechRec.start(); } catch {unavailable()}
     }
 
     function cleanupStream() {
+      run++;starting=false;discardButton.hidden=true;
+      for(const src of inputs.splice(0))src.getTracks().forEach(t=>{t.onended=null;t.stop()});
       if (speechRec) { try { speechRec.stop(); } catch {} speechRec = null; }
       if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
       if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; analyser = null; }
@@ -630,7 +711,9 @@
 
     async function finalizeRecording() {
       const mime = (mediaRecorder && mediaRecorder.mimeType) || (recKind === "screen" ? "video/webm" : "audio/webm");
-      const blob = new Blob(recChunks, { type: mime });
+      const blob = new Blob(recChunks, { type: mime });recChunks=[];
+      if(discard||!blob.size){cleanupStream();showToast(discard?"Aufnahme verworfen":"Keine Mediendaten erhalten");return}
+      if(!state.paused)state.recElapsed=(Date.now()-state.recStartTime)/1000;
       const rec = {
         id: uid(),
         title: (recKind === "screen" ? "Bildschirmaufnahme " : "Audio-Aufnahme ") + new Date().toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }),
@@ -643,13 +726,13 @@
         transcript: state.liveTranscript.length ? state.liveTranscript : []
       };
       cleanupStream();
-      await dbPut(rec);
+      const stored=await dbPut(rec);
       state.recordings.unshift(rec);
       state.selectedId = rec.id;
       if (bc) bc.postMessage({ type: "refresh" });
       renderLibrary();
       renderWorkspace();
-      showToast("Aufnahme lokal in IndexedDB gespeichert");
+      if(stored)showToast("Aufnahme lokal in IndexedDB gespeichert");
     }
 
     // --- Render Library & Workspace ---
@@ -677,25 +760,30 @@
       });
     }
 
+    let playingId=null;
     function renderWorkspace() {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       const card = document.getElementById("workspaceCard");
-      if (!rec) { card.hidden = true; return; }
+      if (!rec) { card.hidden = true;
+        for(const id of ["playerVideo","playerAudio"]){const el=document.getElementById(id);el.pause();el.removeAttribute("src");el.load()}
+        if(currentObjectUrl)URL.revokeObjectURL(currentObjectUrl);currentObjectUrl=null;playingId=null;return; }
       card.hidden = false;
       document.getElementById("recTitleInput").value = rec.title || "";
 
+      if(playingId!==rec.id){playingId=rec.id;
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
       currentObjectUrl = rec.blob ? URL.createObjectURL(rec.blob) : null;
       const vid = document.getElementById("playerVideo");
       const aud = document.getElementById("playerAudio");
       if (rec.kind === "screen") {
-        aud.hidden = true; aud.src = "";
+        aud.hidden = true; aud.pause(); aud.removeAttribute("src"); aud.load();
         vid.hidden = false; vid.src = currentObjectUrl || "";
       } else {
-        vid.hidden = true; vid.src = "";
+        vid.hidden = true; vid.pause(); vid.removeAttribute("src"); vid.load();
         aud.hidden = false; aud.src = currentObjectUrl || "";
       }
 
+      }
       // Chapters
       const chBox = document.getElementById("chapterList");
       const chaps = (rec.chapters || []).sort((a, b) => a.time - b.time);
@@ -762,10 +850,10 @@
       if (state.paused) {
         mediaRecorder.resume();
         state.paused = false;
-        state.recStartTime = Date.now() - state.recElapsed * 1000;
+        startSpeechIfEnabled();state.recStartTime = Date.now() - state.recElapsed * 1000;
         document.getElementById("btnPauseRec").textContent = "Pause";
       } else {
-        mediaRecorder.pause();
+        mediaRecorder.pause();run++;if(speechRec){speechRec.abort();speechRec=null}state.recElapsed=(Date.now()-state.recStartTime)/1000;
         state.paused = true;
         document.getElementById("btnPauseRec").textContent = "Fortsetzen";
       }
@@ -820,7 +908,7 @@
     document.getElementById("btnDlWebm").onclick = () => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       if (!rec || !rec.blob) return;
-      const ext = rec.mimeType && rec.mimeType.includes("wav") ? ".wav" : ".webm";
+      const ext = "."+(/^(?:audio|video)\/(wav|webm|mp4|ogg)/i.exec(rec.mimeType)?.[1]||"bin");
       downloadFile((rec.title || "aufnahme").replace(/[^a-zA-Z0-9_-]/g, "_") + ext, rec.blob);
     };
 
@@ -889,5 +977,24 @@
     init();
   })();
   </script>
+<script>
+  // Native Schaltflächen sowie per Tastatur erreichbare dynamische Zeilen
+  (() => {
+    const prepare = root => {
+      for (const el of root.querySelectorAll('button[title],.col-item,.doc-item,.deal-card,.task-card,.ev-chip,.post-chip,.note-item,.field-item,[draggable=true],.lib-item')) {
+        if(el.matches('button')){if(!el.getAttribute('aria-label') && el.textContent.trim().length<3) el.setAttribute('aria-label',el.title)}
+        else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
+      }
+    };
+    prepare(document);
+    new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
+    document.addEventListener('keydown',e=>{
+      if(e.target.matches('[data-key-click]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}
+    });
+    let last;
+    document.addEventListener('click',e=>{if(!e.target.closest('dialog')) last=e.target.closest('button,[tabindex]')},true);
+    document.addEventListener('close',e=>{if(!document.querySelector('dialog[open]')&&last?.isConnected)last.focus()},true);
+  })();
+</script>
 </body>
 </html>
