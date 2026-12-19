@@ -62,12 +62,17 @@ async function main(engine){
  await click('#btnRecAudio');await p.waitForSelector('#discard')
  p.removeAllListeners('dialog');p.on('dialog',d=>d.accept(d.type()==='prompt'?'Testkapitel':undefined))
  await click('#discard');await p.waitForSelector('#discard',{state:'hidden'})
+ for(const width of [320,390,1366]){
+   await p.setViewportSize({width,height:820})
+   await p.waitForFunction(()=>{const c=document.querySelector('#vizCanvas');return c.width===Math.round(c.clientWidth*devicePixelRatio)})
+   assert.match(await txt('#waveStatus'),/Bereit/)
+ }
  assert.equal(await p.evaluate(()=>testApi.state.recordings.length),1)
  await p.selectOption('#container','')
  for(const [button,player] of [['#btnRecAudio','#playerAudio'],['#btnRecScreen','#playerVideo']]){
    const count=await p.evaluate(()=>testApi.state.recordings.length)
    await click(button);await p.waitForSelector('#discard');await p.waitForTimeout(600)
-   await click('#btnPauseRec');await click('#btnPauseRec');await p.waitForTimeout(400)
+   await click('#btnPauseRec');await p.waitForFunction(()=>document.querySelector('#waveStatus').textContent.includes('pausiert'));await click('#btnPauseRec');await p.waitForTimeout(400)
    if(player==='#playerVideo')await p.evaluate(()=>streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended')))
    else await click('#btnStopRec')
    await p.waitForFunction(n=>testApi.state.recordings.length>n,count)

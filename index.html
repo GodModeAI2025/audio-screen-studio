@@ -259,7 +259,8 @@
             </div>
           </div>
 
-          <canvas id="vizCanvas" width="800" height="130" aria-label="Live Audio Visualisierung"></canvas>
+          <canvas id="vizCanvas" width="800" height="130" aria-label="Audiosignal"></canvas>
+          <p role="status" id="waveStatus" style="line-height:1.45;margin:8px 0">Bereit für Mikrofon- oder Bildschirmaufnahme</p>
           <video id="livePreview" autoplay muted playsinline hidden></video>
 
           <div class="row">
@@ -634,7 +635,14 @@
       const canvas = document.getElementById("vizCanvas");
       const tint=getComputedStyle(document.body).getPropertyValue("--brand");
       const ctx = canvas.getContext("2d");
-      const w = canvas.width, h = canvas.height;
+      const w=canvas.clientWidth,h=canvas.clientHeight,scale=window.devicePixelRatio||1;
+      if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){
+        canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
+      }
+      ctx.setTransform(scale,0,0,scale,0,0);
+      const status=document.getElementById("waveStatus");
+      const message=state.paused?"Aufnahme pausiert":state.recording?"Aufnahme läuft":"Bereit für Mikrofon- oder Bildschirmaufnahme";
+      if(status.textContent!==message)status.textContent=message;
       ctx.clearRect(0, 0, w, h);
 
       if (analyser && state.recording && !state.paused) {
@@ -672,10 +680,6 @@
         ctx.moveTo(16, h / 2);
         ctx.lineTo(w - 16, h / 2);
         ctx.stroke();
-        ctx.fillStyle=getComputedStyle(document.body).getPropertyValue("--sub");
-        ctx.font = "13px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(state.paused ? "Aufnahme pausiert" : "Bereit für Mikrofon- oder Bildschirmaufnahme (Web Audio Visualizer)", w / 2, h / 2 - 12);
       }
       rafId = requestAnimationFrame(drawVisualizer);
     }
