@@ -204,6 +204,9 @@
     @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
     @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
     @media print{dialog{overflow:visible;max-height:none;max-width:none}}
+@media screen and (prefers-color-scheme:dark){
+ canvas#vizCanvas{background:var(--bg)}
+}
 </style>
 </head>
 <body>
@@ -261,11 +264,14 @@
             <button type="button" id="btnStopRec" class="btn-danger" disabled>Stoppen &amp; Speichern</button>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:auto">
               <input type="checkbox" id="chkSpeech" style="accent-color:var(--brand)">
-              Live-Transkription (DE)
+              Lokale Mikrofon-Transkription (DE)
             </label>
           </div>
+          <label>Aufnahmeformat
+            <select id="container"><option value="">Automatisch</option><option value="webm">WebM</option><option value="mp4">MP4</option><option value="ogg">Ogg (nur Ton)</option></select>
+          </label>
           <label><input id="includeMic" type="checkbox"> Bei Bildschirmaufnahme auch Mikrofon einschalten</label>
-          <div class="notice">Live-Text erfordert ein installiertes deutsches Sprachpaket und lokale Erkennung. Alternativ nach der Aufnahme Text an der Abspielposition ergänzen.</div>
+          <div class="notice">Live-Text nutzt das Mikrofon und erfordert ein installiertes deutsches Sprachpaket und lokale Erkennung. Alternativ nach der Aufnahme Text an der Abspielposition ergänzen.</div>
           <div id="speechNotice" class="notice" hidden></div>
           <div id="liveInterim" class="interim"></div>
         </div>
@@ -413,7 +419,7 @@
           tx.objectStore("recordings").delete(id);
           tx.oncomplete = res; tx.onerror = () => rej(tx.error);
         });
-      } catch {}
+      } catch {return false}return true
     }
 
     // --- Pure JS PCM WAV Encoder (for Demo Audio & .wav Export) ---
@@ -518,6 +524,7 @@
     // --- Canvas Visualizer ---
     function drawVisualizer() {
       const canvas = document.getElementById("vizCanvas");
+      const tint=getComputedStyle(document.body).getPropertyValue("--brand");
       const ctx = canvas.getContext("2d");
       const w = canvas.width, h = canvas.height;
       ctx.clearRect(0, 0, w, h);
@@ -527,7 +534,7 @@
           const buf = new Uint8Array(analyser.fftSize);
           analyser.getByteTimeDomainData(buf);
           ctx.lineWidth = 2.5;
-          ctx.strokeStyle = "#613bd6";
+          ctx.strokeStyle=tint;
           ctx.beginPath();
           const slice = w / buf.length;
           for (let i = 0; i < buf.length; i++) {
@@ -545,7 +552,7 @@
           for (let i = 0; i < bars; i++) {
             const val = buf[i * step] / 255;
             const bh = Math.max(4, val * (h - 18));
-            ctx.fillStyle = i % 2 === 0 ? "#613bd6" : "#6b45e7";
+            ctx.fillStyle=tint;
             ctx.fillRect(10 + i * bw, h - bh - 8, bw - 3, bh);
           }
         }
@@ -557,7 +564,7 @@
         ctx.moveTo(16, h / 2);
         ctx.lineTo(w - 16, h / 2);
         ctx.stroke();
-        ctx.fillStyle = "#666376";
+        ctx.fillStyle=getComputedStyle(document.body).getPropertyValue("--sub");
         ctx.font = "13px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(state.paused ? "Aufnahme pausiert" : "Bereit für Mikrofon- oder Bildschirmaufnahme (Web Audio Visualizer)", w / 2, h / 2 - 12);
@@ -573,6 +580,11 @@
     async function startRecording(kind) {
       if(starting||state.recording)return;
       if(!window.MediaRecorder||!navigator.mediaDevices){showToast("Aufnahme in diesem Browser nicht verfügbar");return}
+      const format=document.getElementById("container").value;
+      const codecs=kind==="screen"?["video/webm;codecs=vp9,opus","video/webm","video/mp4"]:["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"];
+      const mime=codecs.find(t=>(!format||t.split("/")[1].split(";")[0]===format)&&MediaRecorder.isTypeSupported?.(t));
+      if(format&&!mime)return showToast("Format nicht verfügbar. Bitte Automatisch wählen.");
+      for(const id of ["container","includeMic","chkSpeech"])document.getElementById(id).disabled=true;
       starting=true;discard=false;run++;
       try {
         recKind = kind;
@@ -612,7 +624,6 @@
           src.connect(analyser);
         }
 
-        const mime=(kind==="screen"?["video/webm;codecs=vp9,opus","video/webm","video/mp4"]:["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"]).find(t=>MediaRecorder.isTypeSupported?.(t));
         mediaRecorder = new MediaRecorder(activeStream, mime ? { mimeType: mime } : undefined);
         mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
         mediaRecorder.onstop = finalizeRecording;
@@ -651,9 +662,13 @@
       const notice = document.getElementById("speechNotice");
       notice.hidden = true;
       if (!document.getElementById("chkSpeech").checked) return;
+      if(recKind==="screen"&&!document.getElementById("includeMic").checked){
+        notice.textContent="Transkription aus. Das Mikrofon war bei der Bildschirmaufnahme nicht aktiviert.";
+        notice.hidden=false;return
+      }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if(!SR||!("processLocally" in SR.prototype)||typeof SR.available!=="function"){
-        notice.textContent = "Hinweis: Dieser Browser unterstützt keine Web Speech API. Du kannst das Transkript jederzeit manuell mit Zeitstempeln erfassen.";
+        notice.textContent = "Lokale Spracherkennung ist in diesem Browser nicht verfügbar. Du kannst das Transkript jederzeit manuell mit Zeitstempeln erfassen.";
         notice.hidden = false;
         return;
       }
@@ -688,6 +703,7 @@
 
     function cleanupStream() {
       run++;starting=false;discardButton.hidden=true;
+      for(const id of ["container","includeMic","chkSpeech"])document.getElementById(id).disabled=false;
       for(const src of inputs.splice(0))src.getTracks().forEach(t=>{t.onended=null;t.stop()});
       if (speechRec) { try { speechRec.stop(); } catch {} speechRec = null; }
       if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
@@ -719,12 +735,13 @@
         title: (recKind === "screen" ? "Bildschirmaufnahme " : "Audio-Aufnahme ") + new Date().toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }),
         kind: recKind,
         mimeType: mime,
-        duration: Math.max(1, Math.round(state.recElapsed)),
+        duration: Math.max(.001,state.recElapsed),
         createdAt: new Date().toISOString(),
         blob,
         chapters: [{ id: uid(), time: 0, label: "Start" }],
         transcript: state.liveTranscript.length ? state.liveTranscript : []
       };
+      rec.transcript=cues(rec);
       cleanupStream();
       const stored=await dbPut(rec);
       state.recordings.unshift(rec);
@@ -846,7 +863,7 @@
     document.getElementById("btnRecAudio").onclick = () => startRecording("audio");
     document.getElementById("btnRecScreen").onclick = () => startRecording("screen");
     document.getElementById("btnPauseRec").onclick = () => {
-      if (!mediaRecorder) return;
+      if(!mediaRecorder||mediaRecorder.state==="inactive")return;
       if (state.paused) {
         mediaRecorder.resume();
         state.paused = false;
@@ -885,7 +902,7 @@
       const label = prompt("Name der Kapitelmarke bei " + fmtSec(t) + ":", "Kapitel " + ((rec.chapters || []).length + 1));
       if (!label) return;
       rec.chapters = rec.chapters || [];
-      rec.chapters.push({ id: uid(), time: t, label: label.trim() });
+      rec.chapters.push({ id: uid(), time: t, label: label.trim() });rec.chapters.sort((a,b)=>a.time-b.time);
       await dbPut(rec);
       renderWorkspace();
     };
@@ -898,7 +915,7 @@
       const p = getActivePlayer();
       const t = p ? Math.floor(p.currentTime || 0) : 0;
       rec.transcript = rec.transcript || [];
-      rec.transcript.push({ id: uid(), start: t, end: t + 3, text: txt });
+      rec.transcript.push({ id: uid(), start: t, end: t + 3, text: txt });rec.transcript=cues(rec);
       inp.value = "";
       await dbPut(rec);
       renderLibrary();
@@ -932,7 +949,7 @@
     document.getElementById("btnDelRec").onclick = async () => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       if (!rec || !confirm("Aufnahme unwiderruflich löschen?")) return;
-      await dbDel(rec.id);
+      if(!await dbDel(rec.id))return showToast("Löschen fehlgeschlagen. Aufnahme bleibt erhalten.");
       state.recordings = state.recordings.filter(r => r.id !== rec.id);
       state.selectedId = state.recordings[0] ? state.recordings[0].id : null;
       renderLibrary();
@@ -940,23 +957,30 @@
       showToast("Aufnahme gelöscht");
     };
 
+    function cues(rec){
+      const limit=rec.duration>0?rec.duration:Infinity;
+      return (rec.transcript||[]).map(s=>{
+        const start=Math.max(0,Math.min(limit-.001,s.start||0));
+        return {...s,start,end:Math.min(limit,Math.max(start+.001,s.end||start+3))}
+      }).sort((a,b)=>a.start-b.start)
+    }
     document.getElementById("btnExpSrt").onclick = () => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       if (!rec) return;
-      const srt = (rec.transcript || []).map((s, i) => (i + 1) + "\n" + fmtSrtTime(s.start, ",") + " --> " + fmtSrtTime(s.end || s.start + 3, ",") + "\n" + s.text + "\n").join("\n");
+      const srt = cues(rec).map((s, i) => (i + 1) + "\n" + fmtSrtTime(s.start, ",") + " --> " + fmtSrtTime(s.end || s.start + 3, ",") + "\n" + s.text + "\n").join("\n");
       downloadFile("transkript.srt", srt, "text/plain;charset=utf-8");
     };
     document.getElementById("btnExpVtt").onclick = () => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       if (!rec) return;
-      const vtt = "WEBVTT\n\n" + (rec.transcript || []).map(s => fmtSrtTime(s.start, ".") + " --> " + fmtSrtTime(s.end || s.start + 3, ".") + "\n" + s.text + "\n").join("\n");
+      const vtt = "WEBVTT\n\n" + cues(rec).map(s => fmtSrtTime(s.start, ".") + " --> " + fmtSrtTime(s.end || s.start + 3, ".") + "\n" + s.text + "\n").join("\n");
       downloadFile("transkript.vtt", vtt, "text/vtt;charset=utf-8");
     };
     document.getElementById("btnExpMd").onclick = () => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       if (!rec) return;
       const md = "# " + rec.title + "\n\n## Kapitel\n" + (rec.chapters || []).map(c => "- **" + fmtSec(c.time) + "** " + c.label).join("\n") +
-        "\n\n## Transkript\n" + (rec.transcript || []).map(s => "- **[" + fmtSec(s.start) + "]** " + s.text).join("\n");
+        "\n\n## Transkript\n" + cues(rec).map(s => "- **[" + fmtSec(s.start) + "]** " + s.text).join("\n");
       downloadFile("transkript.md", md, "text/markdown;charset=utf-8");
     };
 
