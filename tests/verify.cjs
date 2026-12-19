@@ -1,0 +1,75 @@
+// Playwright. Isolierte Browserkontexte, ausschließlich synthetische Daten.
+const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
+const errors=[],requests=[]
+const hooks='state'
+const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
+assert.ok(cut>0)
+fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
+async function main(engine){
+ const browser=await pw[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_PATH}:{})
+ async function page(profile='',context){
+  const c=context||await browser.newContext({offline:engine==='chromium'&&profile!=='rtc',timezoneId:'Europe/Berlin'})
+  await c.route(/^https?:/,r=>r.abort())
+  const p=await c.newPage();p.setDefaultTimeout(5000)
+  p.on('pageerror',e=>errors.push(String(e)))
+  p.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
+  p.on('dialog',d=>d.dismiss())
+  if(['draft','chrome','both'].includes(profile))await p.addInitScript(mode=>{
+    // Testdoubles für die beiden Plattformprofile, niemals in der Anwendung
+    window.registered=[]
+    if(mode!=='chrome')Object.defineProperty(window,'toolManager',{value:{registerTool:t=>registered.push(['draft',t])}})
+    if(mode!=='draft')Object.defineProperty(document,'modelContext',{value:{registerTool:t=>registered.push(['chrome',t])}})
+  },profile)
+  await p.goto(url);await p.waitForTimeout(150)
+  assert.ok(await p.evaluate(()=>!!window.testApi),errors.join('\n'))
+  return p
+ }
+ try{
+ const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
+ for(const width of [320,390,768,1280]){
+  await p.setViewportSize({width,height:860});await p.emulateMedia({colorScheme:width%3?'dark':'light'})
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Breite '+width)
+ }
+ await p.keyboard.press('Tab');assert.notEqual(await p.evaluate(()=>document.activeElement.tagName),'BODY')
+ for(const profile of ['both','draft','chrome']){
+  const t=await page(profile),results=await t.evaluate(async()=>{
+    let data=[]
+    for(const [kind,x] of registered){
+      const schema=(kind==='draft'?x.naturalLanguageProperties:x).inputSchema
+      data.push([kind,x.name,schema.type,await x.execute({json:'{"demo":1}'})])
+    }
+    return data
+  })
+  assert.equal(results.length,0)
+  assert.equal(new Set(results.map(r=>r[1])).size,results.length)
+  for(const [kind,name,type,result] of results){
+   assert.equal(type,'object');assert.equal(kind,profile==='chrome'?'chrome':'draft')
+   assert.ok(result&&Object.values(result).every(v=>['number','boolean'].includes(typeof v)),name)
+  }
+  await t.context().close()
+ }
+ await p.emulateMedia({colorScheme:'light'})
+ assert.ok(await p.isHidden('#playerVideo'));assert.ok(await p.isVisible('#playerAudio'))
+ await p.evaluate(()=>{window.streams=[];const synth=()=>{
+   const a=new AudioContext(),o=a.createOscillator(),out=a.createMediaStreamDestination();o.connect(out);o.start();streams.push(out.stream);return out.stream}
+   Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>synth(),getDisplayMedia:async()=>{const c=document.createElement('canvas'),ctx=c.getContext('2d');setInterval(()=>ctx.fillRect(0,0,10,10),40);const v=c.captureStream(10);streams.push(v);return v}}})
+ })
+ for(const [button,player] of [['#btnRecAudio','#playerAudio'],['#btnRecScreen','#playerVideo']]){
+   const count=await p.evaluate(()=>testApi.state.recordings.length)
+   await click(button);await p.waitForSelector('#discard');await p.waitForTimeout(600)
+   await click('#btnPauseRec');await click('#btnPauseRec');await p.waitForTimeout(400);await click('#btnStopRec')
+   await p.waitForFunction(n=>testApi.state.recordings.length>n,count)
+   assert.ok(await p.evaluate(()=>streams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))))
+   await p.waitForSelector(player);await p.locator(player).evaluate(el=>el.play());await p.waitForTimeout(160)
+   assert.ok(await p.locator(player).evaluate(el=>!el.error&&el.currentTime>0))
+ }
+ await p.evaluate(()=>navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError')})
+ await click('#btnRecAudio');assert.ok(await p.isEnabled('#btnRecAudio'))
+ await p.reload();await p.waitForFunction(()=>testApi.state.recordings.length>=3)
+ for(const id of ['Srt','Vtt','Md']){const d=p.waitForEvent('download');await click('#btnExp'+id);assert.ok((await d).suggestedFilename().endsWith('.'+id.toLowerCase()))}
+ assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
+ console.log(engine,'OK')
+ }finally{await browser.close()}
+}
+;(async()=>{try{for(const engine of (process.argv.slice(2).length?process.argv.slice(2):['chromium','webkit']))await main(engine)}finally{fs.rmSync(dir,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1})
