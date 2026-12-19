@@ -1,26 +1,17 @@
-# AufnahmeStudio — Browser-Audio-, Transkriptions- & Screen-Recording-Studio
+# AufnahmeStudio
 
-Eine vollständig lokal im Browser laufende **Single-File-HTML-Anwendung** für Mikrofon-Aufnahmen, Bildschirm- & Audio-Mitschnitte, Live-Wellenform-/Frequenz-Visualisierung, Browser-Spracherkennung, zeitgestempelte Transkripte & Kapitelmarken sowie lokale Medienbibliothek in `IndexedDB`.
+Die optionale Transkription benötigt ein installiertes deutsches Sprachpaket und bestätigte lokale Browserunterstützung. Die Tests erzeugen Ton und Video lokal. Für reale Aufnahmen müssen Hardware und Berechtigungen separat geprüft werden.
 
-## In einer Minute ausprobieren
-1. `index.html` direkt im Browser öffnen — eine sofort abspielbare **Demo-Aufnahme** (synthetisiertes lokales WAV-Beispiel mit Transkript & Kapitelmarken) ist bereits geladen.
-2. Auf **Mikrofon-Aufnahme** oder **Bildschirm + Audio** klicken, um live mit der `MediaRecorder API` aufzuzeichnen (inkl. Canvas-Wellenform & optionaler Live-Transkription via `Web Speech API`).
-3. Im **Transkript- & Kapitel-Editor** Zeitstempel anklicken (springt direkt an die Stelle im Player), neue Zeilen/Kapitel ergänzen und als **`.srt`**, **`.vtt`** oder **`.md`** exportieren.
-4. Aufnahmen bleiben als echte Medien-Blobs in `IndexedDB` gespeichert und lassen sich als **`.webm`** oder **`.wav`** herunterladen.
+## Bedienung
 
-## Funktionsumfang
-- **MediaRecorder API:** Mikrofon-Audio (`getUserMedia`) sowie Bildschirm + System-/Mikrofon-Audio (`getDisplayMedia` + Web Audio Mixer), inkl. Pause/Fortsetzen.
-- **Web Audio API Live-Visualizer:** HTML5-Canvas mit umschaltbarer **Wellenform**- und **Frequenzspektrum**-Ansicht in Echtzeit.
-- **Web Speech API Live-Transkription:** Automatische deutsche Spracherkennung während der Aufnahme (mit sauberem Fallback, falls der Browser die API nicht unterstützt).
-- **Transkript- & Kapitelmarken-Editor:** Zeitgestempelte Segmente & Kapitel, Klick-zum-Springen im Player, Wiedergabegeschwindigkeit (`0.75×` bis `2×`).
-- **Offene Exportformate:** `.srt` (SubRip), `.vtt` (WebVTT), `.md` (Markdown), `.webm` (Original-Stream) und clientseitige `.wav`-Konvertierung via `AudioContext.decodeAudioData`.
-- **Local-First Bibliothek:** Speichert Medien-Blobs und Transkripte direkt in `IndexedDB`; Multi-Tab-Sync via `BroadcastChannel`.
+Unabhängige Änderungen werden pro Aufnahme und Element gespeichert. Bei Widersprüchen im Änderungsverlauf eine der erhaltenen Fassungen auswählen. Das Aufnahmeformat hängt von MediaRecorder und Browser ab. Exportiere das Original sowie die gewünschten Textformate separat. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
 
-## Abgedeckte Top-100-Business-Kategorien
-- Screen-Recording & Video-Tutorials
-- Podcast- & Sprachnotiz-Aufnahme
-- Meeting-Transkription & Untertitel-Erstellung (`.srt`/`.vtt`)
-- Lokale Medien- & Kapitel-Notizen
+## Lokal öffnen
 
-## Datenschutz & Lizenz
-Alle Aufnahmen und Transkripte verbleiben ausschließlich lokal im Browser (`IndexedDB`). Veröffentlicht unter der **MIT-Lizenz** (siehe `LICENSE`).
+Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
+
+WebMCP ist deaktiviert.
+
+## Prüfung und Lizenz
+
+Siehe [lokale Tests](docs/TESTS.md) und [Lizenz](LICENSE).

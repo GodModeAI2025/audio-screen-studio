@@ -86,6 +86,36 @@ async function main(engine){
  await p.reload();await p.waitForFunction(()=>testApi.state.recordings.length>=3)
  assert.deepEqual(await p.evaluate(()=>{const r=testApi.state.recordings[0];return [r.duration,r.chapters.at(-1).label,r.transcript.at(-1).text,r.transcript.at(-1).end<=r.duration]}),[previous,'Testkapitel','Testtext',true])
  for(const id of ['Srt','Vtt','Md']){const d=p.waitForEvent('download');await click('#btnExp'+id);assert.ok((await d).suggestedFilename().endsWith('.'+id.toLowerCase()));const data=fs.readFileSync(await (await d).path(),'utf8');assert.match(data,/Testtext/);if(id==='Md')assert.match(data,/Testkapitel/)}
+ const a=await page(),b=await page('',a.context())
+ const stamp=async t=>t.evaluate(async()=>{
+  const rec=testApi.state.recordings[0]
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256',await rec.blob.arrayBuffer()))]
+ })
+ const blob=await stamp(a)
+ const input=async(t,selector,value)=>{await t.fill(selector,value);await t.keyboard.press('Tab')}
+ await input(a,'#recTitleInput','Exportprobe');await a.waitForTimeout(300)
+ await b.fill('#newSegText','Ergänzung');await b.click('#btnAddSeg');await b.waitForTimeout(300)
+ await a.reload();await a.waitForFunction(()=>testApi.state.recordings[0]?.transcript.some(s=>s.text==='Ergänzung'))
+ assert.equal(await a.inputValue('#recTitleInput'),'Exportprobe')
+ await a.locator('[data-seg-edit]').first().fill('Zeile A')
+ await b.locator('[data-seg-edit]').last().fill('Zeile B')
+ await Promise.all([a.keyboard.press('Tab'),b.keyboard.press('Tab')]);await a.waitForTimeout(350)
+ b.removeAllListeners('dialog');b.on('dialog',d=>d.accept('Zweites Kapitel'))
+ await b.click('#btnAddChapter');await b.waitForTimeout(300)
+ await a.reload();await b.reload()
+ for(const t of [a,b])await t.waitForFunction(()=>{
+   const r=testApi.state.recordings[0]
+   return r?.transcript.some(s=>s.text==='Zeile A')&&r.transcript.some(s=>s.text==='Zeile B')&&r.chapters.some(c=>c.label==='Zweites Kapitel')
+ })
+ await a.fill('#recTitleInput','Stand A');await b.fill('#recTitleInput','Stand B')
+ await Promise.all([a.keyboard.press('Tab'),b.keyboard.press('Tab')]);await a.waitForTimeout(500)
+ await a.reload()
+ await a.locator('[data-resolve=title]').filter({hasText:'Stand A'}).click();await a.waitForTimeout(350)
+ await b.reload();await b.waitForFunction(()=>testApi.state.recordings[0]?.title==='Stand A')
+ assert.equal(await b.locator('[data-resolve=title]').count(),0)
+ assert.match(await b.locator('#metadataHistory').textContent(),/Stand B/)
+ assert.deepEqual(await stamp(b),blob)
+ await a.context().close()
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
  console.log(engine,'OK')
  }finally{await browser.close()}

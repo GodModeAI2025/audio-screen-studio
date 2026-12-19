@@ -207,7 +207,13 @@
 @media screen and (prefers-color-scheme:dark){
  canvas#vizCanvas{background:var(--bg)}
 }
-</style>
+
+    button:disabled{cursor:not-allowed}
+    dialog [role=status].dialog-notice{display:block;position:sticky;top:0;z-index:5;overflow-wrap:anywhere;padding:10px 14px;background:#302651;color:#fff}
+    summary{cursor:pointer;min-height:44px;padding-block:10px}
+    @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
+
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -278,6 +284,7 @@
 
         <!-- ACTIVE RECORDING WORKSPACE -->
         <div class="card stack" id="workspaceCard">
+          <details id="metadataHistory" hidden></details>
           <div class="row" style="justify-content:space-between">
             <div style="flex:1;min-width:220px">
               <label class="lbl" for="recTitleInput">Titel der Aufnahme</label>
@@ -373,6 +380,15 @@
       return hh + ":" + mm + ":" + ss + sep + String(ms).padStart(3, "0");
     }
     function showToast(msg) {
+      const dialog=document.querySelector("dialog[open]");
+      if(dialog){
+        let box=dialog.querySelector(".dialog-notice");
+        if(!box){
+          box=document.createElement("div");box.className="dialog-notice";box.setAttribute("role","status");dialog.prepend(box)
+        }
+        box.textContent=msg;clearTimeout(box._timer);box._timer=setTimeout(()=>box.remove(),4500)
+      }
+
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
@@ -508,11 +524,103 @@
     let currentObjectUrl = null;
     const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("audio-screen-studio-sync") : null;
 
-    if (bc) {
-      bc.onmessage = async () => {
-        state.recordings = await dbAll();
-        renderLibrary();
-      };
+    // Ein Eintrag ersetzt nur die beim Bearbeiten bekannten Fassungen seines Felds.
+    // Gleichzeitige Eingaben bleiben bis zur ausdrücklichen Auswahl sichtbar.
+    const editsOf=(row,key)=> (row?.edits||[]).filter(op=>op.key===key);
+    function heads(row,key){
+      const ops=editsOf(row,key),superseded=new Set(ops.flatMap(op=>op.parents));
+      return ops.filter(x=>!superseded.has(x.id))
+    }
+    function revisions(left,right){
+      const index=new Map();
+      for(const op of [...(left||[]),...(right||[])]){
+        if(!op||typeof op.id!=="string"||!Number.isSafeInteger(op.at)||typeof op.key!=="string"||
+           !Array.isArray(op.parents)||!op.parents.every(id=>typeof id==="string")||!validEdit(op))throw Error("Ungültige Änderung");
+        if(index.has(op.id)&&JSON.stringify(index.get(op.id))!==JSON.stringify(op))throw Error("Doppelte Änderung");
+        index.set(op.id,op)
+      }
+      return [...index.values()].sort((a,b)=>a.at-b.at||(a.id>b.id?1:-1))
+    }
+    function recordEdit(target,base,key,value){
+      const known=heads(base,key);
+      const entry={id:uid(),key,value:structuredClone(value),at:Date.now(),parents:known.map(e=>e.id)};
+      target.edits=revisions(target.edits,[entry])
+    }
+    const disputed=ops=>new Set(ops.map(x=>JSON.stringify(x.value))).size>1;
+    function buildHistory(container,row,resolve){
+      const log=row.edits||[],keys=[...new Set(log.map(e=>e.key))];
+      const issues=keys.filter(k=>disputed(heads(row,k)));
+      container.replaceChildren();container.hidden=!log.length;
+      const title=document.createElement("summary");
+      title.textContent=(issues.length?issues.length+" offene Konflikte · ":"")+"Änderungsverlauf ("+log.length+")";
+      container.append(title);container.open=!!issues.length;
+      for(const key of issues){
+        const hint=document.createElement("p");hint.textContent=fieldName(key)+" wurde parallel geändert. Bitte eine Fassung übernehmen.";
+        container.append(hint);
+        for(const candidate of heads(row,key)){
+          const b=document.createElement("button");b.type="button";b.className="btn";
+          b.dataset.resolve=key;b.textContent="Übernehmen · "+describe(candidate);
+          b.style.cssText="display:block;max-width:100%;margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;height:auto";
+          b.onclick=()=>resolve(key,candidate.value);container.append(b)
+        }
+      }
+      for(const op of log.slice().reverse()){
+        const line=document.createElement("p");
+        line.textContent=new Date(op.at).toLocaleString("de-DE")+" · "+fieldName(op.key)+" · "+describe(op);
+        line.style.overflowWrap="anywhere";container.append(line)
+      }
+    }
+    const validEdit=({key,value})=>key==="title"?typeof value==="string":
+      /^(chapters|transcript):/.test(key)&&(value===null||value.id===key.slice(key.indexOf(":")+1));
+    const describe=op=>op.value===null?"Entfernt":op.key==="title"?op.value:op.value.text??op.value.label;
+    const fieldName=key=>key==="title"?"Titel":key.startsWith("chapters:")?"Kapitel":"Transkriptzeile";
+    function applyEdit(rec,key){
+      const value=heads(rec,key).at(-1).value;
+      if(key==="title"){rec.title=value;return}
+      const kind=key.split(":")[0],id=key.slice(kind.length+1);
+      const rows=(rec[kind]||[]).filter(r=>r.id!==id);
+      if(value)rows.push(structuredClone(value));
+      rec[kind]=rows;
+      if(kind==="transcript")rec.transcript=cues(rec);
+      else rec.chapters.sort((a,b)=>a.time-b.time)
+    }
+    let editing=false,again=false,refreshId=0;
+    async function refresh(){
+      const task=++refreshId;
+      const records=await dbAll();
+      if(task!==refreshId)return;
+      if(editing){again=true;return}
+      state.recordings=records;
+      if(!records.some(x=>x.id===state.selectedId))state.selectedId=records[0]?.id||null;
+      renderLibrary();renderWorkspace()
+    }
+    if(bc)bc.onmessage=refresh;
+    document.addEventListener("focusin",e=>{
+      if(e.target.matches("#recTitleInput,[data-seg-edit]"))editing=true
+    });
+    document.addEventListener("focusout",e=>{
+      if(!e.target.matches("#recTitleInput,[data-seg-edit]"))return;
+      editing=false;
+      if(again){again=false;setTimeout(refresh,100)}
+    });
+    async function writeMeta(base,key,value){
+      try{
+        const db=await openDB();
+        await new Promise((ok,fail)=>{
+          const tx=db.transaction("recordings","readwrite"),store=tx.objectStore("recordings");
+          const req=store.get(base.id);
+          req.onsuccess=()=>{
+            const current=req.result;
+            if(!current){tx.abort();return}
+            recordEdit(current,base,key,value);
+            applyEdit(current,key);
+            store.put(current)
+          };
+          tx.oncomplete=ok;tx.onabort=tx.onerror=()=>fail(tx.error)
+        });
+        db.close();bc?.postMessage({type:"refresh"});await refresh();
+        showToast("Änderung gespeichert");return true
+      }catch{showToast("Änderung nicht gespeichert. Aufnahme und freien Speicher prüfen.");return false}
     }
 
     function getActivePlayer() {
@@ -676,7 +784,10 @@
       try{
         const status=await SR.available({langs:["de-DE"],processLocally:true});
         if(token!==run||!state.recording||state.paused)return;
-        if(status!=="available")return unavailable();
+        if(status!=="available"){
+          notice.textContent=status==="downloading"?"Das deutsche Sprachpaket wird noch geladen. Bitte später erneut starten.":"Deutsches Sprachpaket nicht lokal verfügbar. Bitte manuell transkribieren.";
+          notice.hidden=false;return
+        }
         speechRec=new SR();speechRec.processLocally=true;
         if(speechRec.processLocally!==true)return unavailable();
         speechRec.onerror=unavailable;
@@ -785,6 +896,7 @@
         for(const id of ["playerVideo","playerAudio"]){const el=document.getElementById(id);el.pause();el.removeAttribute("src");el.load()}
         if(currentObjectUrl)URL.revokeObjectURL(currentObjectUrl);currentObjectUrl=null;playingId=null;return; }
       card.hidden = false;
+      buildHistory(document.getElementById("metadataHistory"),rec,(key,value)=>writeMeta(rec,key,value));
       document.getElementById("recTitleInput").value = rec.title || "";
 
       if(playingId!==rec.id){playingId=rec.id;
@@ -805,17 +917,23 @@
       const chBox = document.getElementById("chapterList");
       const chaps = (rec.chapters || []).sort((a, b) => a.time - b.time);
       chBox.innerHTML = chaps.length ? chaps.map(c =>
-        '<button type="button" class="btn-sm btn-pale" data-jump="' + c.time + '">' + fmtSec(c.time) + ' · ' + esc(c.label) + '</button>'
+        '<button type="button" class="btn-sm btn-pale" data-jump="' + c.time + '">' + fmtSec(c.time) + ' · ' + esc(c.label) + '</button>'+
+        '<button class="btn-sm" data-chapter="'+esc(c.id)+'" aria-label="Kapitel bearbeiten · '+esc(c.label)+'">Bearbeiten</button>'
       ).join("") : '<span style="font-size:13px;color:var(--sub)">Noch keine Kapitelmarken.</span>';
       chBox.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => jumpTo(Number(b.dataset.jump)));
 
+      for(const b of chBox.querySelectorAll("[data-chapter]"))b.onclick=async()=>{
+        const ch=rec.chapters.find(c=>c.id===b.dataset.chapter);
+        const title=prompt("Kapitelnamen ändern",ch.label);
+        if(title?.trim())await writeMeta(rec,"chapters:"+ch.id,{...ch,label:title.trim()})
+      };
       // Transcript
       const tBox = document.getElementById("transcriptList");
       const segs = (rec.transcript || []).sort((a, b) => a.start - b.start);
       tBox.innerHTML = segs.length ? segs.map(s =>
         '<div class="seg-row">' +
           '<button type="button" class="ts-btn" data-jump="' + s.start + '">' + fmtSec(s.start) + '</button>' +
-          '<input type="text" value="' + esc(s.text) + '" data-seg-edit="' + esc(s.id) + '" style="flex:1;padding:5px 8px">' +
+          '<input type="text" aria-label="Transkript bei '+fmtSec(s.start)+'" value="' + esc(s.text) + '" data-seg-edit="' + esc(s.id) + '" style="flex:1;padding:5px 8px">' +
           '<button type="button" class="btn-sm no-print" data-seg-del="' + esc(s.id) + '" title="Zeile löschen">✕</button>' +
         '</div>'
       ).join("") : '<div style="color:var(--sub);font-size:13px">Noch kein Transkript. Füge unten eine zeitgestempelte Zeile hinzu oder nutze die Live-Transkription.</div>';
@@ -823,12 +941,10 @@
       tBox.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => jumpTo(Number(b.dataset.jump)));
       tBox.querySelectorAll("[data-seg-edit]").forEach(inp => inp.onchange = async () => {
         const seg = rec.transcript.find(x => x.id === inp.dataset.segEdit);
-        if (seg) { seg.text = inp.value; await dbPut(rec); }
+        if(seg)await writeMeta(rec,"transcript:"+seg.id,{...seg,text:inp.value});
       });
       tBox.querySelectorAll("[data-seg-del]").forEach(btn => btn.onclick = async () => {
-        rec.transcript = rec.transcript.filter(x => x.id !== btn.dataset.segDel);
-        await dbPut(rec);
-        renderWorkspace();
+        if(confirm("Diese Transkriptzeile löschen?"))await writeMeta(rec,"transcript:"+btn.dataset.segDel,null)
       });
     }
 
@@ -882,9 +998,7 @@
     document.getElementById("recTitleInput").onchange = async (e) => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       if (!rec) return;
-      rec.title = e.target.value.trim() || "Ohne Titel";
-      await dbPut(rec);
-      renderLibrary();
+      await writeMeta(rec,"title",e.target.value.trim()||"Ohne Titel");
     };
 
     document.querySelectorAll("[data-speed]").forEach(btn => btn.onclick = () => {
@@ -901,25 +1015,20 @@
       const t = p ? Math.floor(p.currentTime || 0) : 0;
       const label = prompt("Name der Kapitelmarke bei " + fmtSec(t) + ":", "Kapitel " + ((rec.chapters || []).length + 1));
       if (!label) return;
-      rec.chapters = rec.chapters || [];
-      rec.chapters.push({ id: uid(), time: t, label: label.trim() });rec.chapters.sort((a,b)=>a.time-b.time);
-      await dbPut(rec);
-      renderWorkspace();
+      if(!label.trim())return showToast("Bitte einen Kapitelnamen eingeben.");
+      const id=uid();await writeMeta(rec,"chapters:"+id,{id,time:t,label:label.trim()})
     };
 
     document.getElementById("btnAddSeg").onclick = async () => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       const inp = document.getElementById("newSegText");
       const txt = inp.value.trim();
-      if (!rec || !txt) return;
+      if(!rec)return showToast("Bitte eine Aufnahme auswählen.");
+      if(!txt){inp.focus();return showToast("Bitte zuerst den Text der Zeile eingeben.")}
       const p = getActivePlayer();
       const t = p ? Math.floor(p.currentTime || 0) : 0;
-      rec.transcript = rec.transcript || [];
-      rec.transcript.push({ id: uid(), start: t, end: t + 3, text: txt });rec.transcript=cues(rec);
-      inp.value = "";
-      await dbPut(rec);
-      renderLibrary();
-      renderWorkspace();
+      const id=uid();
+      if(await writeMeta(rec,"transcript:"+id,{id,start:t,end:t+3,text:txt}))inp.value="";
     };
 
     document.getElementById("btnDlWebm").onclick = () => {
@@ -954,7 +1063,7 @@
       state.selectedId = state.recordings[0] ? state.recordings[0].id : null;
       renderLibrary();
       renderWorkspace();
-      showToast("Aufnahme gelöscht");
+      bc?.postMessage({type:"refresh"});showToast("Aufnahme gelöscht");
     };
 
     function cues(rec){
@@ -1010,6 +1119,18 @@
         else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
       }
     };
+    for(const b of document.querySelectorAll("button[data-file]")){
+      const field=document.getElementById(b.dataset.file);
+      b.onclick=()=>{field.value="";field.click()};
+      field.addEventListener("cancel",()=>b.focus())
+    }
+    const hint=e=>{
+      const b=e.target.closest?.("button[aria-label]:not([title])");
+      if(b&&b.innerText.trim().length<4)b.title=b.getAttribute("aria-label")
+    };
+    document.addEventListener("focusin",hint);
+    document.addEventListener("pointerover",hint);
+    document.addEventListener("close",e=>e.target.querySelector?.(".dialog-notice")?.remove(),true);
     prepare(document);
     new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
     document.addEventListener('keydown',e=>{
