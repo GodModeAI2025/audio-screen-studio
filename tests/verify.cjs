@@ -85,6 +85,10 @@ async function main(engine){
  await p.waitForFunction(()=>streams.at(-1).getTracks().every(t=>t.readyState==='ended'))
  await p.reload();await p.waitForFunction(()=>testApi.state.recordings.length>=3)
  assert.deepEqual(await p.evaluate(()=>{const r=testApi.state.recordings[0];return [r.duration,r.chapters.at(-1).label,r.transcript.at(-1).text,r.transcript.at(-1).end<=r.duration]}),[previous,'Testkapitel','Testtext',true])
+ const mediaDownload=p.waitForEvent('download')
+ await p.getByRole('button',{name:'Originalaufnahme herunterladen'}).press('Enter')
+ const mediaFile=await mediaDownload
+ assert.equal(fs.statSync(await mediaFile.path()).size,await p.evaluate(()=>testApi.state.recordings.find(r=>r.id===testApi.state.selectedId).blob.size))
  for(const id of ['Srt','Vtt','Md']){const d=p.waitForEvent('download');await click('#btnExp'+id);assert.ok((await d).suggestedFilename().endsWith('.'+id.toLowerCase()));const data=fs.readFileSync(await (await d).path(),'utf8');assert.match(data,/Testtext/);if(id==='Md')assert.match(data,/Testkapitel/)}
  const a=await page(),b=await page('',a.context())
  const stamp=async t=>t.evaluate(async()=>{
