@@ -27,6 +27,7 @@ async function main(engine){
  }
  try{
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
+ assert.equal(await txt('#discard'),'Aufnahme verwerfen')
  for(const width of [320,390,768,1280]){
   await p.setViewportSize({width,height:860});await p.emulateMedia({colorScheme:width%3?'dark':'light'})
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Breite '+width)

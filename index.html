@@ -267,7 +267,7 @@
             <button type="button" id="btnRecAudio" class="btn-primary">Mikrofon aufnehmen</button>
             <button type="button" id="btnRecScreen" class="btn-pale">Bildschirm + Audio aufnehmen</button>
             <button type="button" id="btnPauseRec" disabled>Pause</button>
-            <button type="button" id="discard" hidden>Verwerfen</button>
+            <button type="button" id="discard" hidden>Aufnahme verwerfen</button>
             <button type="button" id="btnStopRec" class="btn-danger" disabled>Stoppen &amp; Speichern</button>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:auto">
               <input type="checkbox" id="chkSpeech" style="accent-color:var(--brand)">
@@ -938,7 +938,7 @@
         '<div class="seg-row">' +
           '<button type="button" class="ts-btn" data-jump="' + s.start + '">' + fmtSec(s.start) + '</button>' +
           '<input type="text" aria-label="Transkript bei '+fmtSec(s.start)+'" value="' + esc(s.text) + '" data-seg-edit="' + esc(s.id) + '" style="flex:1;padding:5px 8px">' +
-          '<button type="button" class="btn-sm no-print" data-seg-del="' + esc(s.id) + '" title="Zeile löschen">✕</button>' +
+          '<button type="button" class="btn-sm no-print" data-seg-del="' + esc(s.id) + '" title="Transkriptzeile bei '+fmtSec(s.start)+' löschen" >✕</button>' +
         '</div>'
       ).join("") : '<div style="color:var(--sub);font-size:13px">Noch kein Transkript. Füge unten eine zeitgestempelte Zeile hinzu oder nutze die Live-Transkription.</div>';
 
