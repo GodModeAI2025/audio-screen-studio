@@ -38,7 +38,10 @@ final class StudioItem:NSObject,NSFileProviderItem {
 final class DriveIndex:@unchecked Sendable {
     let store:Journal
     let sender:Transfer
-    init(_ store:Journal){self.store=store;sender=Transfer(store)}
+    private let lookup:@Sendable(Studio)throws->String?
+    init(_ store:Journal,lookup:@escaping @Sendable(Studio)throws->String? = {try Vault.get(Vault.key($0))}){
+        self.store=store;sender=Transfer(store);self.lookup=lookup
+    }
     func snapshot()throws->[StudioItem]{
         let fm=FileManager.default,root=store.projects
         var list=[try StudioItem(file:root,relative:"",parent:.rootContainer,room:nil)]
@@ -84,7 +87,7 @@ final class DriveIndex:@unchecked Sendable {
         return visible
     }
     func resume(_ room:Studio)async{
-        guard let key=try? Vault.get(Vault.key(room))else{return}
+        guard let key=try? lookup(room)else{return}
         _=await sender.cycle(room:room,token:key,receive:false,limit:250)
     }
     func copy(_ id:NSFileProviderItemIdentifier,to tmp:URL)throws->(URL,StudioItem){
