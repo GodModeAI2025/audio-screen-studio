@@ -93,6 +93,7 @@
     }
     audio#playerAudio { width: 100%; }
 
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .lib-list { display: flex; flex-direction: column; gap: 8px; max-height: 540px; overflow-y: auto; }
     .lib-item {
       border: 1px solid var(--edge); border-radius: 11px; padding: 10px 12px;
@@ -114,7 +115,29 @@
     }
     .chap-chips { display: flex; gap: 6px; flex-wrap: wrap; }
     .notice { padding: 9px 12px; border-radius: 10px; background: var(--pale); color: var(--deep); font-size: 13px; }
-    .interim { font-style: italic; color: var(--sub); font-size: 13.5px; min-height: 20px; }
+    .speech-panel { border: 1px solid var(--edge); border-radius: 12px; padding: 2px 12px 10px; }
+    .speech-option { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; cursor: pointer; }
+    .speech-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); flex-shrink: 0; }
+    .speech-help { color: var(--sub); font-size: 13px; line-height: 1.5; margin: 0; }
+    .speech-state { color: var(--deep); font-size: 14px; line-height: 1.45; }
+    .speech-state:not(:empty), .speech-panel button { margin-top: 8px; }
+    .interim:not(:empty) { border-left: 3px solid var(--brand); padding: 4px 10px; margin: 10px 0 2px; line-height: 1.5; }
+    .interim { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #liveInterim { max-height: 6em; overflow-y: auto; }
+    #savedText { max-height: 30dvh; overflow-y: auto; }
+    .seg-row textarea { flex: 1; padding: 5px 8px; line-height: 1.45; field-sizing: content; resize: vertical; }
+    .seg-row .seg-time { display: grid; justify-items: start; gap: 4px; flex-shrink: 0; }
+    @media (max-width: 480px) {
+      .seg-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
+      .seg-row .seg-time { display: flex; align-items: center; gap: 8px; }
+      .seg-row textarea { grid-column: 1 / -1; grid-row: 2; }
+      .seg-row [data-seg-del] { width: 44px; height: 44px; }
+    }
+    @media print { .seg-list { max-height: none; overflow: visible; } .seg-row { break-inside: avoid; } }
+    #savedProgress { width: 100%; accent-color: var(--brand); }
+    #savedSpeechDialog { width: min(510px, 94vw); overflow-wrap: anywhere; }
+    #savedSpeechDialog p { margin: 0; line-height: 1.5; }
+    #savedSpeechDialog button { min-height: 44px; }
 
     dialog {
       border: 1px solid var(--edge); border-radius: 16px; padding: 0;
@@ -242,8 +265,10 @@
       <aside class="card stack no-print">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <strong>Aufnahmen (<span id="libCount">0</span>)</strong>
-          <span style="font-size:12px;color:var(--sub)">IndexedDB</span>
+          <span style="font-size:12px;color:var(--sub)">Auf diesem Gerät</span>
         </div>
+        <input type="file" id="speechFile" accept=".wav,.mp3,.m4a,.webm,.ogg,.mp4" hidden>
+        <button type="button" class="btn-pale" id="btnSpeechFile" hidden>Datei transkribieren</button>
         <div class="lib-list" id="libList"></div>
       </aside>
 
@@ -252,7 +277,7 @@
         <!-- RECORDER PANEL -->
         <div class="card stack no-print">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <strong>Aufnahme-Konsole (MediaRecorder &amp; Web Audio API)</strong>
+            <strong>Neue Aufnahme</strong>
             <div style="display:flex;gap:6px">
               <button type="button" id="vizWaveBtn" class="btn-sm btn-pale">Wellenform</button>
               <button type="button" id="vizFreqBtn" class="btn-sm">Frequenzen</button>
@@ -263,24 +288,26 @@
           <p role="status" id="waveStatus" style="line-height:1.45;margin:8px 0">Bereit für Mikrofon- oder Bildschirmaufnahme</p>
           <video id="livePreview" autoplay muted playsinline hidden></video>
 
+          <div class="speech-panel">
+            <label class="speech-option"><input type="checkbox" id="chkSpeech" aria-describedby="speechHelp speechNotice">
+              <strong>Live-Transkription auf Deutsch</strong>
+            </label>
+            <p class="speech-help" id="speechHelp">Die Tonspur wird auf diesem Gerät in Text umgewandelt. Gib bei Bildschirmaufnahmen den Ton frei oder schalte das Mikrofon dazu.</p>
+            <div class="speech-state" id="speechNotice" role="status" aria-atomic="true"></div>
+            <button type="button" id="btnSpeechSetup" class="btn-pale" hidden></button>
+            <div id="liveInterim" class="interim"></div>
+          </div>
+          <label class="speech-option"><input id="includeMic" type="checkbox"> Bei Bildschirmaufnahme auch Mikrofon einschalten</label>
           <div class="row">
             <button type="button" id="btnRecAudio" class="btn-primary">Mikrofon aufnehmen</button>
             <button type="button" id="btnRecScreen" class="btn-pale">Bildschirm + Audio aufnehmen</button>
             <button type="button" id="btnPauseRec" disabled>Pause</button>
             <button type="button" id="discard" hidden>Aufnahme verwerfen</button>
             <button type="button" id="btnStopRec" class="btn-danger" disabled>Stoppen &amp; Speichern</button>
-            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:auto">
-              <input type="checkbox" id="chkSpeech" style="accent-color:var(--brand)">
-              Lokale Mikrofon-Transkription (DE)
-            </label>
           </div>
           <label>Aufnahmeformat
             <select id="container"><option value="">Automatisch</option><option value="webm">WebM</option><option value="mp4">MP4</option><option value="ogg">Ogg (nur Ton)</option></select>
           </label>
-          <label><input id="includeMic" type="checkbox"> Bei Bildschirmaufnahme auch Mikrofon einschalten</label>
-          <div class="notice">Live-Text nutzt das Mikrofon und erfordert ein installiertes deutsches Sprachpaket und lokale Erkennung. Alternativ nach der Aufnahme Text an der Abspielposition ergänzen.</div>
-          <div id="speechNotice" class="notice" hidden></div>
-          <div id="liveInterim" class="interim"></div>
         </div>
 
         <!-- ACTIVE RECORDING WORKSPACE -->
@@ -330,10 +357,14 @@
             </div>
           </div>
 
+          <p class="speech-help" id="checkDraft" hidden>Der Browser hat den letzten Wortlaut nicht bestätigt. Bitte prüfe die mit „Entwurf“ markierten Zeilen.</p>
           <div class="seg-list" id="transcriptList"></div>
+          <div class="no-print" id="savedAction" hidden>
+            <button type="button" id="btnTranscribe" class="btn-pale" aria-haspopup="dialog">Aufnahme transkribieren</button>
+          </div>
 
           <div class="row no-print">
-            <input id="newSegText" type="text" placeholder="Neue Transkript-Zeile am aktuellen Zeitstempel hinzufügen..." style="flex:1">
+            <input id="newSegText" type="text" placeholder="Neue Zeile" aria-label="Neue Transkriptzeile an der aktuellen Abspielposition" style="flex:1">
             <button type="button" id="btnAddSeg" class="btn-primary btn-sm">+ Zeile mit Zeitstempel</button>
           </div>
         </div>
@@ -346,6 +377,24 @@
     <div>MIT-Lizenz · Zero-Dependency</div>
   </footer>
 
+  <dialog id="savedSpeechDialog" aria-labelledby="savedHeading">
+    <div class="dlg-head"><h2 id="savedHeading">Aufnahme transkribieren</h2></div>
+    <div class="dlg-body stack">
+      <strong id="savedTitle"></strong>
+      <p class="speech-help" id="savedHelp">Die Aufnahme wird stumm und in Echtzeit auf diesem Gerät verarbeitet. Das Mikrofon bleibt aus. Lass dieses Fenster bis zum Ende geöffnet.</p>
+      <p class="speech-help" id="fileHint" hidden>Erst wenn du das Ergebnis speicherst, erscheinen Datei und Text in deinen lokalen Aufnahmen.</p>
+      <div class="speech-state" id="savedNotice" role="status" aria-atomic="true"></div>
+      <progress id="savedProgress" aria-label="Fortschritt der Transkription" hidden></progress>
+      <div id="savedText" class="interim" role="region" aria-label="Vorschau des Transkripts" tabindex="0" hidden></div>
+      <div class="row">
+        <button type="button" id="btnSavedSetup" class="btn-pale" hidden></button>
+        <button type="button" id="btnSavedStart" class="btn-primary" hidden>Transkription starten</button>
+        <button type="button" id="btnSavedApply" class="btn-primary" hidden>Transkript übernehmen</button>
+        <button type="button" id="btnSavedClose">Abbrechen</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="privacyDialog">
     <div class="dlg-head">
       <h2>Datenschutz &amp; MIT-Lizenz</h2>
@@ -353,7 +402,7 @@
     </div>
     <div class="dlg-body stack" style="font-size:13.5px">
       <p><strong>Local-First:</strong> Alle Audio- und Bildschirmaufnahmen werden ausschließlich lokal als Blobs in deiner Browser-IndexedDB gespeichert.</p>
-      <p><strong>Web Speech API:</strong> Falls aktiviert, nutzt die Live-Transkription die im Browser integrierte Spracherkennung. Ohne Aktivierung erfolgt keinerlei externe Verarbeitung.</p>
+      <p><strong>Web Speech API:</strong> Die deutsche Spracherkennung läuft ausschließlich auf deinem Gerät. Zum Einrichten kann der Browser ein Sprachpaket herunterladen. Die App sendet keine Aufnahmen an einen Sprachdienst.</p>
       <p><strong>Lizenz:</strong> MIT License — Copyright (c) 2026.</p>
     </div>
   </dialog>
@@ -521,7 +570,7 @@
     let recChunks = [];
     let recKind = "audio";
     let timerInterval = null;
-    let speechRec = null;
+    let liveSpeech = null, finishing = false;
     let currentObjectUrl = null;
     const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("audio-screen-studio-sync") : null;
 
@@ -671,7 +720,7 @@
       }
       ctx.setTransform(scale,0,0,scale,0,0);
       const status=document.getElementById("waveStatus");
-      const message=state.paused?"Aufnahme pausiert":state.recording?"Aufnahme läuft":"Bereit für Mikrofon- oder Bildschirmaufnahme";
+      const message=finishing?"Aufnahme wird abgeschlossen …":state.paused?"Aufnahme pausiert":state.recording?"Aufnahme läuft":"Bereit für Mikrofon- oder Bildschirmaufnahme";
       if(status.textContent!==message)status.textContent=message;
       ctx.clearRect(0, 0, w, h);
 
@@ -718,9 +767,42 @@
     let starting=false, discard=false,inputs=[],run=0;
     const discardButton=document.getElementById("discard");
     discardButton.onclick=()=>{if(mediaRecorder?.state!=="inactive"&&confirm("Aufnahme verwerfen?")){discard=true;mediaRecorder.stop()}};
-    window.addEventListener("pagehide",()=>{if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();cleanupStream()});
+    function setSaving(busy) {
+      // Until the last speech event arrives the workspace still displays the
+      // previous item. Never let a quick export select that item by mistake.
+      const card = document.getElementById("workspaceCard");
+      card.inert = busy;
+      card.setAttribute("aria-busy", String(busy));
+      document.getElementById("libList").inert = busy;
+      for (const id of ["btnPrint", "btnExpSrt", "btnExpVtt", "btnExpMd"]) {
+        document.getElementById(id).disabled = busy;
+      }
+    }
+    function finishCapture() {
+      if (finishing || discard) return;
+      state.recElapsed = recordingTime();
+      finishing = true;
+      discardButton.hidden = true;
+      document.getElementById("btnPauseRec").disabled = true;
+      document.getElementById("btnStopRec").disabled = true;
+      setSaving(true);
+      if (liveSpeech) {
+        speechNotice.textContent = "Transkript wird abgeschlossen …";
+        liveSpeech.finish();
+      }
+    }
+    function stopAndSave() {
+      if (!mediaRecorder || mediaRecorder.state === "inactive") return;
+      finishCapture();
+      mediaRecorder.stop();
+    }
+    window.addEventListener("pagehide",()=>{
+      if (savedDialog.open) { cancelSaved(); savedDialog.close(); }
+      stopAndSave();
+      releaseTracks();
+    });
     async function startRecording(kind) {
-      if(starting||state.recording)return;
+      if (starting || state.recording || savedDialog.open || (speechEnabled.checked && !liveSetup.ready)) return;
       if(!window.MediaRecorder||!navigator.mediaDevices){showToast("Aufnahme in diesem Browser nicht verfügbar");return}
       const format=document.getElementById("container").value;
       const codecs=kind==="screen"?["video/webm;codecs=vp9,opus","video/webm","video/mp4"]:["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"];
@@ -728,6 +810,7 @@
       if(format&&!mime)return showToast("Format nicht verfügbar. Bitte Automatisch wählen.");
       for(const id of ["container","includeMic","chkSpeech"])document.getElementById(id).disabled=true;
       starting=true;discard=false;run++;
+      for(const id of ["btnTranscribe","btnSpeechFile","btnRecAudio","btnRecScreen"])document.getElementById(id).disabled=true;
       try {
         recKind = kind;
         recChunks = [];
@@ -757,6 +840,12 @@
           preview.hidden = false;
         }
 
+        if (speechEnabled.checked && !activeStream.getAudioTracks().some(t => t.readyState === "live")) {
+          cleanupStream();
+          speechNotice.textContent = "Kein Ton freigegeben. Teile einen Tab mit Ton oder schalte das Mikrofon dazu. Für eine stumme Aufnahme schalte die Live-Transkription aus.";
+          return;
+        }
+
         // Attach Web Audio Analyser if audio track exists
         if (activeStream.getAudioTracks().length) {
           if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -770,7 +859,7 @@
         mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
         mediaRecorder.onstop = finalizeRecording;
         mediaRecorder.onerror=()=>{discard=true;cleanupStream();showToast("Aufnahme fehlgeschlagen")};
-        for(const t of (kind==="screen"?activeStream.getVideoTracks():activeStream.getAudioTracks()))t.onended=()=>{if(mediaRecorder.state!=="inactive")mediaRecorder.stop()};
+        for(const t of (kind==="screen"?activeStream.getVideoTracks():activeStream.getAudioTracks()))t.onended=stopAndSave;
         mediaRecorder.start(250);starting=false;discardButton.hidden=false;
 
         state.recording = true;
@@ -787,76 +876,495 @@
         pill.className = "pill rec";
         clearInterval(timerInterval);
         timerInterval = setInterval(() => {
-          if (!state.paused) state.recElapsed = (Date.now() - state.recStartTime) / 1000;
-          pill.innerHTML = '<span class="dot"></span> REC ' + fmtSec(state.recElapsed);
+          if (!state.paused && !finishing) state.recElapsed = (Date.now() - state.recStartTime) / 1000;
+          pill.innerHTML = '<span class="dot"></span> ' + (state.paused ? "Pause " : "REC ") + fmtSec(state.recElapsed);
         }, 250);
 
         startSpeechIfEnabled();
         showToast(kind === "screen" ? "Bildschirmaufnahme gestartet" : "Mikrofonaufnahme gestartet");
       } catch (e) {
-        showToast("Aufnahme konnte nicht gestartet werden: " + e.message);
         cleanupStream();
+        const message = e.name === "NotAllowedError" ? (kind === "screen"
+          ? "Freigabe abgebrochen oder blockiert. Prüfe Bildschirm- und Mikrofonberechtigung."
+          : "Mikrofon nicht freigegeben. Erlaube den Zugriff in den Website- und Systemeinstellungen.")
+          : e.name === "NotFoundError" ? "Kein passendes Aufnahmegerät gefunden."
+          : e.name === "NotReadableError" ? "Kein Zugriff auf die Tonquelle. Prüfe, ob sie gerade von einer anderen App verwendet wird."
+          : "Aufnahme konnte nicht gestartet werden. " + e.message;
+        if (speechEnabled.checked) speechNotice.textContent = message;
+        showToast(message);
       }
     }
 
-    async function startSpeechIfEnabled() {
-      const token=run;
-      const notice = document.getElementById("speechNotice");
-      notice.hidden = true;
-      if (!document.getElementById("chkSpeech").checked) return;
-      if(recKind==="screen"&&!document.getElementById("includeMic").checked){
-        notice.textContent="Transkription aus. Das Mikrofon war bei der Bildschirmaufnahme nicht aktiviert.";
-        notice.hidden=false;return
+    // Never start the default (potentially remote) recognizer. Installing a
+    // language pack is a separate user action, independent of media access.
+    const speechEnabled = document.getElementById("chkSpeech");
+    const speechNotice = document.getElementById("speechNotice");
+    const liveText = document.getElementById("liveInterim");
+    const language = { langs: ["de-DE"], processLocally: true };
+    function localRecognizer() {
+      return [window.SpeechRecognition, window.webkitSpeechRecognition].find(SR =>
+        SR?.prototype && "processLocally" in SR.prototype && typeof SR.available === "function"
+      );
+    }
+    function speechSetup(notice, button, onReady, hint = "") {
+      let request = 0, poll, ready = false, installNext = false;
+      function update(message, action = "", isReady = false, install = false) {
+        installNext = install;
+        ready = isReady;
+        notice.textContent = message + (message && !ready ? hint : "");
+        button.textContent = action;
+        button.hidden = !action;
+        onReady(ready);
       }
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if(!SR||!("processLocally" in SR.prototype)||typeof SR.available!=="function"){
-        notice.textContent = "Lokale Spracherkennung ist in diesem Browser nicht verfügbar. Du kannst das Transkript jederzeit manuell mit Zeitstempeln erfassen.";
-        notice.hidden = false;
+      function reset() {
+        request++;
+        clearTimeout(poll);
+        update("");
+      }
+      async function check(install = false, tries = 0) {
+        const token = ++request;
+        clearTimeout(poll);
+        const SR = localRecognizer();
+        if (!SR) {
+          update("Dieser Browser unterstützt keine lokale Spracherkennung. Nutze einen aktuellen Chrome am Computer oder ergänze Text manuell.");
+          return;
+        }
+        try {
+          if (install) {
+            update("Der Browser richtet das deutsche Sprachpaket ein …");
+            // Call install directly in the button's activation, before any await.
+            const installed = await SR.install(language);
+            if (token !== request) return;
+            if (!installed) {
+              update("Deutsch wurde nicht installiert. Prüfe Internetverbindung und freien Speicher.", "Erneut installieren", false, true);
+              return;
+            }
+          } else if (!tries) {
+            update("Deutsches Sprachpaket wird geprüft …");
+          }
+          const status = await SR.available(language);
+          if (token !== request) return;
+          if (status === "available") {
+            update("Deutsch ist bereit. Die Erkennung läuft lokal.", "", true);
+          } else if (status === "downloadable" && typeof SR.install === "function") {
+            update("Für die Transkription fehlt das deutsche Sprachpaket. Zum Herunterladen benötigt der Browser Internet.", "Deutsch installieren", false, true);
+          } else if (status === "downloading") {
+            update("Das deutsche Sprachpaket wird heruntergeladen …", "Erneut prüfen");
+            if (tries < 60) poll = setTimeout(() => check(false, tries + 1), 2000);
+          } else {
+            update("Lokale Spracherkennung für Deutsch ist hier nicht verfügbar. Öffne die Seite direkt in einem unterstützten Browser.", "Erneut prüfen");
+          }
+        } catch (error) {
+          if (token !== request) return;
+          const denied = error.name === "NotAllowedError" || error.name === "SecurityError";
+          update(denied ? "Der Browser blockiert die lokale Erkennung. Öffne die Seite direkt und prüfe die Website-Berechtigungen."
+            : install ? "Installation fehlgeschlagen. Prüfe Internetverbindung und freien Speicher."
+            : "Sprachpaket konnte nicht geprüft werden.", "Erneut prüfen");
+        }
+      }
+      button.onclick = () => check(installNext);
+      return { check, reset, get ready() { return ready; } };
+    }
+    const liveSetup = speechSetup(speechNotice, document.getElementById("btnSpeechSetup"), ready => {
+      const disabled = starting || state.recording || (speechEnabled.checked && !ready);
+      document.getElementById("btnRecAudio").disabled = disabled;
+      document.getElementById("btnRecScreen").disabled = disabled;
+    }, " Für eine Aufnahme ohne Text schalte die Live-Transkription aus.");
+    speechEnabled.onchange = () => {
+      liveText.textContent = "";
+      if (speechEnabled.checked) liveSetup.check();
+      else liveSetup.reset();
+    };
+
+    function speechError(code) {
+      switch (code) {
+        case "not-allowed": case "service-not-allowed": case "NotAllowedError":
+          return "Der Browser hat die Spracherkennung blockiert. Prüfe die Berechtigungen dieser Seite.";
+        case "language-not-supported":
+          return "Das deutsche Sprachpaket ist nicht mehr verfügbar. Prüfe die Einrichtung erneut.";
+        case "audio-capture": case "InvalidStateError":
+          return "Die Spracherkennung erhält keine Tonspur. Prüfe die Audioquelle.";
+        default:
+          return "Lokale Spracherkennung unterbrochen. Versuche es mit der gespeicherten Aufnahme erneut.";
+      }
+    }
+
+    // One session owns one live track. A browser can end recognition between
+    // phrases. Only the current recognizer may contribute results to the session.
+    function transcribeTrack(track, { now, rows, meter, preview, report, onFailure }) {
+      let current, restart, timeout, startup, finishTime, done, retainDraft, failed = "", quickEnds = 0;
+      const settled = new Promise(resolve => { done = resolve; });
+      const stopped = () => finishTime !== undefined;
+      // Some engines start a new result at the previous result's end, even
+      // after a long silence. Keep only the latest onset, never audio samples.
+      const samples = new Float32Array(meter.fftSize);
+      let lastSound = -Infinity, onset = 0;
+      const monitor = setInterval(() => {
+        meter.getFloatTimeDomainData(samples);
+        if (!samples.some(value => Math.abs(value) > .015)) return;
+        const t = now();
+        if (t - lastSound > 1.2) onset = Math.max(0, t - .1);
+        lastSound = t;
+      }, 50);
+      function settle(problem = "") {
+        clearInterval(monitor);
+        clearTimeout(restart);
+        clearTimeout(timeout);
+        clearTimeout(startup);
+        failed = problem;
+        const rec = current;
+        current = null;
+        if (rec) { try { rec.abort(); } catch {} }
+        if (problem) {
+          report(problem);
+          if (onFailure) queueMicrotask(() => onFailure(problem));
+        }
+        done();
+      }
+      function begin() {
+        if (stopped()) return;
+        if (track?.kind !== "audio" || track.readyState !== "live") return settle(speechError("audio-capture"));
+        const SR = localRecognizer();
+        if (!SR) return settle(speechError("language-not-supported"));
+        try {
+          const rec = current = new SR();
+          rec.processLocally = true;
+          if (rec.processLocally !== true) return settle(speechError("service-not-allowed"));
+          rec.lang = "de-DE";
+          rec.continuous = true;
+          rec.interimResults = true;
+          const offset = now();
+          let pending = "", pendingStart, committed = 0;
+          const elapsed = () => finishTime ?? now();
+          function append(text, start, end, provisional = false) {
+            const from = Math.max(start, rows.at(-1)?.end || 0);
+            rows.push({ id: uid(), start: from, end: Math.max(from + .001, end), text,
+              ...(provisional ? { provisional: true } : {}) });
+          }
+          function keepDraft() {
+            if (pending) append(pending, pendingStart ?? offset, elapsed(), true);
+            pending = "";
+            preview("");
+          }
+          rec.onstart = () => {
+            if (current !== rec) { try { rec.abort(); } catch {} return; }
+            clearTimeout(startup);
+            if (stopped()) { try { rec.stop(); } catch {} return; }
+            report("Transkription läuft. Warte auf Sprache …");
+          };
+          rec.onresult = event => {
+            if (current !== rec) return;
+            const time = elapsed();
+            let draft = "";
+            for (let i = committed; i < event.results.length; i++) {
+              const result = event.results[i], text = result[0]?.transcript.trim();
+              const reported = Number.isFinite(result.speechStartTime) ? offset + result.speechStartTime : Math.max(offset, time - 2);
+              const reportedEnd = Number.isFinite(result.speechEndTime) ? offset + result.speechEndTime : time;
+              // Chrome may reset both timestamps to zero for a new phrase.
+              // Use the observed onset and the recording clock in that case.
+              const afterSilence = onset > reported + 1.2 && time - onset < 4;
+              const start = pendingStart ?? (afterSilence ? onset : reported);
+              const end = reportedEnd > Math.max(start, rows.at(-1)?.end || 0) ? Math.min(time, reportedEnd) : time;
+              if (result.isFinal) {
+                committed = i + 1;
+                if (text) append(text, start, end);
+                pendingStart = undefined;
+              } else if (text) {
+                pendingStart ??= start;
+                draft += (draft ? " " : "") + text;
+              }
+            }
+            pending = draft;
+            quickEnds = 0;
+            if (!stopped()) report("Transkription läuft auf diesem Gerät.");
+            preview(pending);
+          };
+          rec.onerror = e => {
+            if (current !== rec) return;
+            if (e.error === "no-speech") {
+              if (!stopped()) report("Noch keine Sprache erkannt. Prüfe den Pegel der Tonspur.");
+              return;
+            }
+            if (stopped() && e.error === "aborted") return;
+            keepDraft();
+            settle(speechError(e.error));
+          };
+          rec.onend = () => {
+            if (current !== rec) return;
+            clearTimeout(startup);
+            current = null;
+            keepDraft();
+            if (stopped()) return settle();
+            quickEnds = now() - offset < 1 ? quickEnds + 1 : 0;
+            if (quickEnds >= 3) return settle(speechError());
+            restart = setTimeout(begin, 160);
+          };
+          retainDraft = keepDraft;
+          startup = setTimeout(() => {
+            if (current === rec && !stopped()) settle("Der Browser hat die lokale Erkennung nicht gestartet. Prüfe Sprachpaket und Audioberechtigungen.");
+          }, 12000);
+          rec.start(track);
+        } catch (error) { settle(speechError(error.name)); }
+      }
+      begin();
+      return {
+        get error() { return failed; },
+        finish() {
+          if (stopped()) return settled;
+          finishTime = now();
+          clearInterval(monitor);
+          clearTimeout(restart);
+          if (current) {
+            // stop() can emit final results asynchronously, even after the
+            // MediaRecorder has stopped. A broken recognizer must not hang saving.
+            timeout = setTimeout(() => { retainDraft?.(); settle(); }, 2400);
+            try { current.stop(); } catch { retainDraft?.(); settle(); }
+          } else if (!failed) settle();
+          return settled;
+        },
+        cancel() { finishTime = now(); settle(); }
+      };
+    }
+
+    function recordingTime() {
+      return state.paused || finishing ? state.recElapsed : (Date.now() - state.recStartTime) / 1000;
+    }
+    function startSpeechIfEnabled() {
+      if (!speechEnabled.checked) return;
+      speechNotice.textContent = "Lokale Transkription startet …";
+      liveSpeech = transcribeTrack(activeStream.getAudioTracks()[0], {
+        now: recordingTime,
+        rows: state.liveTranscript,
+        meter: analyser,
+        preview: pending => {
+          liveText.textContent = [...state.liveTranscript.slice(-2).map(s => s.text), pending].filter(Boolean).join("\n");
+          liveText.scrollTop = liveText.scrollHeight;
+        },
+        report: message => { if (speechNotice.textContent !== message) speechNotice.textContent = message; }
+      });
+    }
+
+    // The source is the selected local blob, played silently in real time.
+    // Keep the draft out of IndexedDB until the user accepts it.
+    const savedDialog = document.getElementById("savedSpeechDialog");
+    const savedNotice = document.getElementById("savedNotice");
+    const savedText = document.getElementById("savedText");
+    const savedProgress = document.getElementById("savedProgress");
+    const savedStart = document.getElementById("btnSavedStart");
+    const savedApply = document.getElementById("btnSavedApply");
+    const savedClose = document.getElementById("btnSavedClose");
+    const savedSetup = speechSetup(savedNotice, document.getElementById("btnSavedSetup"), ready => {
+      savedStart.hidden = !ready;
+    });
+    let job = null;
+    function releasePlayback(task) {
+      if (task.released) return;
+      task.released = true;
+      clearTimeout(task.loadTimeout);
+      task.audio.onloadeddata = task.audio.onerror = task.audio.onended = task.audio.ontimeupdate = null;
+      task.audio.pause();
+      task.stream?.getTracks().forEach(t => t.stop());
+      task.output?.stream.getTracks().forEach(t => t.stop());
+      task.context?.close().catch(() => {});
+      task.audio.removeAttribute("src");
+      task.audio.load();
+      URL.revokeObjectURL(task.url);
+    }
+    function cancelSaved() {
+      if (job) {
+        const task = job;
+        job = null;
+        task.session?.cancel();
+        releasePlayback(task);
+      }
+      savedSetup.reset();
+      savedText.textContent = "";
+      savedText.hidden = savedProgress.hidden = savedApply.hidden = true;
+    }
+    savedClose.onclick = () => savedDialog.close();
+    savedDialog.onclose = () => {
+      cancelSaved();
+      if (speechEnabled.checked && !liveSetup.ready) liveSetup.check();
+    };
+    const fileButton = document.getElementById("btnSpeechFile");
+    const filePicker = document.getElementById("speechFile");
+    fileButton.hidden = !localRecognizer() || typeof HTMLMediaElement.prototype.captureStream !== "function";
+    fileButton.onclick = () => {
+      filePicker.value = "";
+      filePicker.click();
+    };
+    filePicker.onchange = () => {
+      const file = filePicker.files[0];
+      if (!file) return;
+      const ext = file.name.split(".").pop().toLowerCase();
+      const formats = { wav: "audio/wav", m4a: "audio/mp4", mp3: "audio/mpeg", ogg: "audio/ogg", webm: "video/webm", mp4: "video/mp4" };
+      if (!Object.hasOwn(formats, ext) || !file.size) {
+        showToast("Wähle eine Audiodatei oder ein Video im Format WAV, MP3, M4A, Ogg, WebM oder MP4.");
         return;
       }
-      const unavailable=()=>{notice.textContent="Lokale Spracherkennung nicht verfügbar. Ergänze das Transkript manuell.";notice.hidden=false};
-      try{
-        const status=await SR.available({langs:["de-DE"],processLocally:true});
-        if(token!==run||!state.recording||state.paused)return;
-        if(status!=="available"){
-          notice.textContent=status==="downloading"?"Das deutsche Sprachpaket wird noch geladen. Bitte später erneut starten.":"Deutsches Sprachpaket nicht lokal verfügbar. Bitte manuell transkribieren.";
-          notice.hidden=false;return
+      const mimeType = /^(audio|video)\/(wav|mpeg|webm|mp4|ogg)$/i.test(file.type) ? file.type : formats[ext];
+      openSavedSpeech({
+        id: uid(), title: file.name.slice(0, -ext.length - 1) || "Aufnahme", mimeType, originalExtension: ext,
+        kind: mimeType.startsWith("video") ? "screen" : "audio", blob: file, duration: 0,
+        chapters: [{ id: uid(), time: 0, label: "Start" }]
+      }, true);
+    };
+    document.getElementById("btnTranscribe").onclick = () => {
+      openSavedSpeech(state.recordings.find(r => r.id === state.selectedId));
+    };
+    function openSavedSpeech(recording, imported = false) {
+      if (starting || state.recording || !recording?.blob || recording.transcript?.length || savedDialog.open) return;
+      document.getElementById("fileHint").hidden = !imported;
+      savedApply.textContent = imported ? "Datei und Text speichern" : "Transkript übernehmen";
+      getActivePlayer()?.pause();
+      document.getElementById("savedTitle").textContent = recording.title;
+      savedDialog.showModal();
+      const audio = new Audio();
+      if (typeof audio.captureStream !== "function" || !localRecognizer()) {
+        savedNotice.textContent = "Dieser Browser kann die Aufnahme nicht lokal transkribieren. Wähle „Originalaufnahme herunterladen“. Öffne diese Seite in Chrome am Computer und wähle „Datei transkribieren“. Du kannst hier auch Zeilen beim Abspielen ergänzen.";
+        return;
+      }
+      job = { recording, imported, audio, rows: [], url: URL.createObjectURL(recording.blob) };
+      savedSetup.check();
+    }
+    savedStart.onclick = () => {
+      const task = job;
+      if (!task || !savedSetup.ready || task.session) return;
+      const { audio, recording, rows } = task;
+      savedStart.hidden = true;
+      savedProgress.hidden = false;
+      savedProgress.removeAttribute("value");
+      savedNotice.textContent = "Tonspur wird geladen …";
+      function fail(message) {
+        if (job !== task) return;
+        cancelSaved();
+        savedNotice.textContent = message;
+      }
+      audio.muted = true;
+      audio.onerror = () => fail("Diese Aufnahme lässt sich hier nicht abspielen. Die Originaldatei bleibt erhalten.");
+      task.loadTimeout = setTimeout(() => fail("Die Tonspur ist nicht lesbar. Versuche es mit der WAV-Datei."), 15000);
+      audio.ontimeupdate = () => {
+        const duration = recording.duration || audio.duration;
+        if (Number.isFinite(duration) && duration > 0) {
+          savedProgress.max = duration;
+          savedProgress.value = audio.currentTime;
         }
-        speechRec=new SR();speechRec.processLocally=true;
-        if(speechRec.processLocally!==true)return unavailable();
-        speechRec.onerror=unavailable;
-      }catch{return unavailable()}
-      speechRec.lang = "de-DE";
-      speechRec.continuous = true;
-      speechRec.interimResults = true;
-      speechRec.onresult = (ev) => {
-        if(token!==run||!state.recording||state.paused)return;
-        let interim = "";
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const txt = ev.results[i][0].transcript.trim();
-          if (ev.results[i].isFinal && txt) {
-            const nowSec = Math.max(0, Math.floor(state.recElapsed));
-            state.liveTranscript.push({ id: uid(), start: Math.max(0, nowSec - 2), end: nowSec + 1, text: txt });
-          } else {
-            interim += txt + " ";
-          }
-        }
-        document.getElementById("liveInterim").textContent = interim ? ("Erkannt: " + interim) : "";
       };
-      try { speechRec.start(); } catch {unavailable()}
+      audio.onloadeddata = () => {
+        if (job !== task) return;
+        try {
+          clearTimeout(task.loadTimeout);
+          task.stream = audio.captureStream();
+          const track = task.stream.getAudioTracks()[0];
+          if (!track) return fail("Diese Aufnahme enthält keine lesbare Tonspur.");
+          // A captured element closes its tracks at EOF. Use a separate,
+          // silent output so that recognition can flush even the last word.
+          const context = task.context = new AudioContext();
+          const meter = context.createAnalyser();
+          task.output = context.createMediaStreamDestination();
+          context.createMediaStreamSource(task.stream).connect(meter).connect(task.output);
+          context.resume().catch(() => fail("Die Tonverarbeitung konnte nicht gestartet werden."));
+          task.session = transcribeTrack(task.output.stream.getAudioTracks()[0], {
+            now: () => audio.currentTime,
+            rows, meter,
+            preview: pending => {
+              savedText.textContent = [...rows.slice(-2).map(row => row.text), pending].filter(Boolean).join("\n");
+              savedText.hidden = !savedText.textContent;
+              savedText.scrollTop = savedText.scrollHeight;
+            },
+            report: message => { if (!audio.ended && savedNotice.textContent !== message) savedNotice.textContent = message; },
+            onFailure: fail
+          });
+          // captureStream delivers the first audio frame only on playback.
+          // Waiting for SpeechRecognition.onstart here would deadlock Chrome.
+          if (!task.session.error) audio.play().catch(() => fail("Der Browser konnte die Aufnahme nicht abspielen."));
+        } catch { fail("Die Tonspur kann in diesem Browser nicht verarbeitet werden."); }
+      };
+      audio.onended = async () => {
+        if (job !== task || !task.session) return;
+        savedNotice.textContent = "Transkript wird abgeschlossen …";
+        // Allow already decoded frames to reach the output before stop().
+        await new Promise(resolve => setTimeout(resolve, 450));
+        if (job !== task) return;
+        await task.session.finish();
+        if (job !== task) return;
+        if (task.imported) recording.duration = audio.currentTime || (Number.isFinite(audio.duration) ? audio.duration : 0);
+        releasePlayback(task);
+        savedProgress.hidden = true;
+        savedText.hidden = !rows.length;
+        savedText.textContent = rows.map(row => fmtSec(row.start) + "  " + row.text).join("\n");
+        savedNotice.textContent = task.session.error || (rows.length
+          ? "Prüfe den Text, bevor du ihn übernimmst."
+          : "Keine Sprache erkannt. Prüfe, ob die Aufnahme verständliche Sprache enthält.");
+        savedText.scrollTop = 0;
+        savedApply.hidden = !rows.length;
+      };
+      audio.src = task.url;
+    };
+    savedApply.onclick = async () => {
+      const task = job;
+      if (!task?.rows.length || savedApply.disabled) return;
+      savedApply.disabled = savedClose.disabled = true;
+      savedDialog.oncancel = e => e.preventDefault();
+      try {
+        if (task.imported) {
+          const data = { ...task.recording, createdAt: new Date().toISOString(), blob: await task.recording.blob.arrayBuffer() };
+          data.transcript = cues({duration: data.duration, transcript: task.rows});
+          if (job !== task || !await dbPut(data)) throw Error("Speichern fehlgeschlagen");
+          state.selectedId = data.id;
+        } else {
+          await attachTranscript(task);
+        }
+        announceFile();
+        bc?.postMessage({type:"refresh"});
+        savedDialog.close();
+        await refresh();
+        showToast("Transkript lokal gespeichert");
+      } catch {
+        savedNotice.textContent = "Nicht gespeichert. Prüfe den freien Speicher und ob sich die Aufnahme in einem anderen Tab geändert hat. Du kannst den Text hier kopieren.";
+      } finally {
+        savedApply.disabled = savedClose.disabled = false;
+        savedDialog.oncancel = null;
+      }
+    };
+    async function attachTranscript(task) {
+      const db = await openDB();
+      try {
+        await new Promise((ok, fail) => {
+          const tx = db.transaction("recordings", "readwrite");
+          const store = tx.objectStore("recordings"), request = store.get(task.recording.id);
+          request.onsuccess = () => {
+            const current = request.result;
+            // Do not replace changes from another tab or recreate a deleted item.
+            if (!current || current.transcript?.length || job !== task) { tx.abort(); return; }
+            current.transcript = cues({duration: current.duration, transcript: task.rows});
+            store.put(current);
+          };
+          tx.oncomplete = ok;
+          tx.onabort = tx.onerror = () => fail(tx.error);
+        });
+      } finally { db.close(); }
     }
 
-    function cleanupStream() {
-      run++;starting=false;discardButton.hidden=true;
-      for(const id of ["container","includeMic","chkSpeech"])document.getElementById(id).disabled=false;
+    function releaseTracks() {
       for(const src of inputs.splice(0))src.getTracks().forEach(t=>{t.onended=null;t.stop()});
-      if (speechRec) { try { speechRec.stop(); } catch {} speechRec = null; }
       if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
       if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; analyser = null; }
       const preview = document.getElementById("livePreview");
       preview.srcObject = null;
       preview.hidden = true;
       clearInterval(timerInterval);
+    }
+
+    function cleanupStream() {
+      run++;
+      starting = finishing = false;
+      setSaving(false);
+      liveSpeech?.cancel();
+      liveSpeech = null;
+      releaseTracks();
+      discardButton.hidden = true;
+      for(const id of ["container","includeMic","chkSpeech","btnTranscribe","btnSpeechFile"])document.getElementById(id).disabled=false;
       state.recording = false;
       state.paused = false;
       document.getElementById("btnRecAudio").disabled = false;
@@ -873,8 +1381,22 @@
     async function finalizeRecording() {
       const mime = (mediaRecorder && mediaRecorder.mimeType) || (recKind === "screen" ? "video/webm" : "audio/webm");
       const blob = new Blob(recChunks, { type: mime });recChunks=[];
-      if(discard||!blob.size){cleanupStream();showToast(discard?"Aufnahme verworfen":"Keine Mediendaten erhalten");return}
-      if(!state.paused)state.recElapsed=(Date.now()-state.recStartTime)/1000;
+      if (discard || !blob.size) {
+        cleanupStream();
+        if (speechEnabled.checked) liveSetup.check();
+        showToast(discard ? "Aufnahme verworfen" : "Keine Mediendaten erhalten");
+        return;
+      }
+      const token = run;
+      finishCapture();
+      releaseTracks();
+      if (liveSpeech) {
+        await liveSpeech.finish();
+        if (token !== run) return;
+        speechNotice.textContent = liveSpeech.error || (state.liveTranscript.length
+          ? "Transkript erstellt. Du kannst die Zeilen unten bearbeiten und exportieren."
+          : "Keine Sprache erkannt. Prüfe den Ton und versuche es mit der gespeicherten Aufnahme erneut.");
+      }
       const rec = {
         id: uid(),
         title: (recKind === "screen" ? "Bildschirmaufnahme " : "Audio-Aufnahme ") + new Date().toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }),
@@ -887,8 +1409,8 @@
         transcript: state.liveTranscript.length ? state.liveTranscript : []
       };
       rec.transcript=cues(rec);
-      cleanupStream();
       const stored=await dbPut(rec);
+      cleanupStream();
       state.recordings.unshift(rec);
       state.selectedId = rec.id;
       if(stored)announceFile();
@@ -906,13 +1428,14 @@
         box.innerHTML = '<div style="color:var(--sub);font-size:13px">Noch keine Aufnahmen vorhanden.</div>';
         return;
       }
-      box.innerHTML = state.recordings.map(r =>
-        '<div class="lib-item' + (r.id === state.selectedId ? " active" : "") + '" role="button" aria-pressed="'+(r.id===state.selectedId)+'" aria-label="Aufnahme öffnen · '+esc(r.title)+'" data-rec="' + esc(r.id) + '">' +
+      box.innerHTML = state.recordings.map((r, i) =>
+        '<div class="lib-item' + (r.id === state.selectedId ? " active" : "") + '" role="button" aria-pressed="'+(r.id===state.selectedId)+'" data-rec="' + esc(r.id) + '">' +
+          '<span class="visually-hidden">Aufnahme öffnen · Nr. ' + (i+1) + ' · </span>' +
           '<div style="font-weight:700;font-size:13.5px">' + esc(r.title) + '</div>' +
           '<div style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;color:var(--sub)">' +
             '<span class="badge">' + (r.kind === "screen" ? "Bildschirm" : "Audio") + '</span>' +
             '<span>' + fmtSec(r.duration) + '</span>' +
-            '<span>· ' + (r.transcript ? r.transcript.length : 0) + ' Zeilen</span>' +
+            '<span>· ' + (r.transcript?.length === 1 ? '1 Zeile' : (r.transcript?.length || 0) + ' Zeilen') + '</span>' +
           '</div>' +
         '</div>'
       ).join("");
@@ -933,6 +1456,7 @@
         for(const id of ["playerVideo","playerAudio"]){const el=document.getElementById(id);el.pause();el.removeAttribute("src");el.load()}
         if(currentObjectUrl)URL.revokeObjectURL(currentObjectUrl);currentObjectUrl=null;playingId=null;return; }
       card.hidden = false;
+      document.getElementById("savedAction").hidden = !rec.blob || !!rec.transcript?.length;
       buildHistory(document.getElementById("metadataHistory"),rec,(key,value)=>writeMeta(rec,key,value));
       document.getElementById("recTitleInput").value = rec.title || "";
 
@@ -966,19 +1490,21 @@
       };
       // Transcript
       const tBox = document.getElementById("transcriptList");
+      document.getElementById("checkDraft").hidden = !rec.transcript?.some(row => row.provisional);
       const segs = (rec.transcript || []).sort((a, b) => a.start - b.start);
       tBox.innerHTML = segs.length ? segs.map((s,i) =>
         '<div class="seg-row">' +
-          '<button type="button" class="ts-btn" aria-label="'+fmtSec(s.start)+' · Wiedergabe ab Zeile '+(i+1)+' starten" title="Wiedergabe ab Zeile '+(i+1)+' starten" data-jump="' + s.start + '">' + fmtSec(s.start) + '</button>' +
-          '<input type="text" aria-label="Transkriptzeile '+(i+1)+' bei '+fmtSec(s.start)+'" value="' + esc(s.text) + '" data-seg-edit="' + esc(s.id) + '" style="flex:1;padding:5px 8px">' +
+          '<div class="seg-time"><button type="button" class="ts-btn" aria-label="'+fmtSec(s.start)+' · Wiedergabe ab Zeile '+(i+1)+' starten" title="Wiedergabe ab Zeile '+(i+1)+' starten" data-jump="' + s.start + '">' + fmtSec(s.start) + '</button>' +
+          (s.provisional ? '<span class="badge">Entwurf</span>' : '') + '</div>' +
+          '<textarea rows="1" aria-label="Transkriptzeile '+(i+1)+' bei '+fmtSec(s.start)+(s.provisional?' · Entwurf':'')+'" data-seg-edit="' + esc(s.id) + '">' + esc(s.text) + '</textarea>' +
           '<button type="button" class="btn-sm no-print" data-seg-del="' + esc(s.id) + '" title="Transkriptzeile '+(i+1)+' bei '+fmtSec(s.start)+' löschen" >✕</button>' +
         '</div>'
-      ).join("") : '<div style="color:var(--sub);font-size:13px">Noch kein Transkript. Füge unten eine zeitgestempelte Zeile hinzu oder nutze die Live-Transkription.</div>';
+      ).join("") : '<div style="color:var(--sub);font-size:13px">Noch kein Transkript. Lass die Aufnahme auf Deutsch transkribieren oder füge beim Abspielen einzelne Zeilen hinzu.</div>';
 
       tBox.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => jumpTo(Number(b.dataset.jump)));
       tBox.querySelectorAll("[data-seg-edit]").forEach(inp => inp.onchange = async () => {
         const seg = rec.transcript.find(x => x.id === inp.dataset.segEdit);
-        if(seg)await writeMeta(rec,"transcript:"+seg.id,{...seg,text:inp.value});
+        if(seg)await writeMeta(rec,"transcript:"+seg.id,{...seg,text:inp.value,provisional:false});
       });
       tBox.querySelectorAll("[data-seg-del]").forEach(btn => btn.onclick = async () => {
         if(confirm("Diese Transkriptzeile löschen?"))await writeMeta(rec,"transcript:"+btn.dataset.segDel,null)
@@ -1020,17 +1546,26 @@
       if (state.paused) {
         mediaRecorder.resume();
         state.paused = false;
-        startSpeechIfEnabled();state.recStartTime = Date.now() - state.recElapsed * 1000;
+        state.recStartTime = Date.now() - state.recElapsed * 1000;
+        startSpeechIfEnabled();
         document.getElementById("btnPauseRec").textContent = "Pause";
       } else {
-        mediaRecorder.pause();run++;if(speechRec){speechRec.abort();speechRec=null}state.recElapsed=(Date.now()-state.recStartTime)/1000;
+        mediaRecorder.pause();
+        state.recElapsed = recordingTime();
         state.paused = true;
-        document.getElementById("btnPauseRec").textContent = "Fortsetzen";
+        const pause = document.getElementById("btnPauseRec");
+        pause.textContent = "Fortsetzen";
+        if (liveSpeech) {
+          const session = liveSpeech;
+          pause.disabled = true;
+          speechNotice.textContent = "Transkription pausiert.";
+          session.finish().then(() => {
+            if (session === liveSpeech && !finishing) pause.disabled = false;
+          });
+        }
       }
     };
-    document.getElementById("btnStopRec").onclick = () => {
-      if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
-    };
+    document.getElementById("btnStopRec").onclick = stopAndSave;
 
     document.getElementById("recTitleInput").onchange = async (e) => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
@@ -1071,7 +1606,8 @@
     document.getElementById("btnDlWebm").onclick = () => {
       const rec = state.recordings.find(r => r.id === state.selectedId);
       if (!rec || !rec.blob) return;
-      const ext = "."+(/^(?:audio|video)\/(wav|webm|mp4|ogg)/i.exec(rec.mimeType)?.[1]||"bin");
+      const ext = "." + (/^(wav|mp3|m4a|webm|mp4|ogg)$/.test(rec.originalExtension)
+        ? rec.originalExtension : /^(?:audio|video)\/(wav|webm|mp4|ogg)/i.exec(rec.mimeType)?.[1] || "bin");
       downloadFile((rec.title || "aufnahme").replace(/[^a-zA-Z0-9_-]/g, "_") + ext, rec.blob);
     };
 

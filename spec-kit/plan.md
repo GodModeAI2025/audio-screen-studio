@@ -6,7 +6,8 @@
 - `AnalyserNode` → 60-fps HTML5-Canvas-Visualizer (Wellenform & Balken-Frequenzspektrum).
 
 ## Phase 2: Transkription & Kapitelmarken
-- Optionaler `SpeechRecognition`-Stream (`de-DE`) mit Interim-Anzeige und Übernahme finaler Sätze inkl. Zeitstempel.
+- Lokale deutsche Spracherkennung mit vorheriger Prüfung des Sprachpakets, optionaler Installation und zeitgestempelten Ergebnissen von der aufgenommenen Tonspur.
+- Stumme Nachtranskription der lokalen Aufnahmen und Dateien in Echtzeit. Der Text wird erst nach Bestätigung gespeichert.
 - Manueller Editor für Transkript-Zeilen und Kapitelmarken sowie `.srt`-, `.vtt`- und `.md`-Exporter.
 
 ## Phase 3: IndexedDB-Medienbibliothek & WAV-Encoder
