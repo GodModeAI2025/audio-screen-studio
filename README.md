@@ -53,6 +53,16 @@ Die Löschaktion nennt den Zeitpunkt der Transkriptzeile. Aufnahme verwerfen erf
 
 Aufnahmen sind als Aktionen mit Zielbezug ausgezeichnet. Eingabetaste und Leertaste öffnen die Auswahl.
 
+## Browser testen
+
+Wähle oben **Browser testen**. Du siehst, welche Aufnahmeformate, Freigaben und Möglichkeiten zur deutschen Transkription dein Browser meldet. Der Test lädt einen Audioprozessor für den Podcast und prüft die Voraussetzungen für MP3. Er fordert weder Mikrofon- noch Bildschirmzugriff an und installiert kein Sprachpaket. Teste den echten Ton mit **Mikrofon testen** im Podcast.
+
+Der WebRTC-Test verbindet zwei Endpunkte im selben Browser. Prüfe die Verbindung mit anderen Geräten und Netzwerken vor der gemeinsamen Sitzung separat.
+
+**Bestanden** bedeutet, dass ein kurzer Funktionstest gelungen ist. **Erkannt** bedeutet, dass der Browser die Funktion meldet. Bei Einschränkungen findest du neben dem Ergebnis einen Hinweis. Nach einer Änderung der Einstellungen kannst du **Erneut testen** wählen. Die Speicherprobe nutzt eine eigene temporäre Datenbank.
+
+Mit Node.js und Playwright lässt sich der Dialog in Chromium und WebKit über `node tests/browser-check.cjs` prüfen.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Solo, Bearbeitung und Export funktionieren lokal. Für einen neuen Podcast-Raum wird eine Verbindung zur Vermittlung benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.

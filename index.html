@@ -347,6 +347,85 @@
     @media screen and (min-width: 601px) and (max-width: 1024px) {
       .topbar .p-switch { min-width: 13rem; }
     }
+
+    /* Browser testen */
+    .topbar .check-browser, #browserCheck button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      min-height: 36px; padding: 7px 12px; border-radius: 8px;
+      font: 600 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      border: 1px solid var(--edge); background: var(--surface); color: var(--ink); cursor: pointer;
+    }
+    .topbar .check-browser[hidden] { display: none; }
+    .topbar .check-browser { flex: none; white-space: nowrap; }
+    .topbar .check-browser svg { color: var(--key); flex: none; }
+    .topbar .check-browser:hover, #browserCheck button:hover { background: var(--pale); border-color: var(--key); }
+    @media (pointer: coarse), (max-width: 620px) {
+      .topbar .check-browser, #browserCheck button { min-height: 44px; }
+    }
+    @media screen and (max-width: 1550px) {
+      .topbar .check-browser svg { display: none; }
+      .topbar .check-browser { padding-inline: 8px; }
+    }
+    @media screen and (max-width: 620px) {
+      header.topbar > :is(.brand, .brand-group) { column-gap: 6px; width: 100%; margin-inline-end: 0; }
+      .topbar .check-browser { margin-inline-start: auto; width: 5.25em; padding: 4px; white-space: normal; }
+      .topbar .github-link { margin-inline-start: 0; }
+    }
+    @media screen and (max-width: 360px) {
+      header.topbar > :is(.brand, .brand-group) { column-gap: 3px; }
+    }
+    #browserCheck {
+      width: min(540px, calc(100vw - 24px)); max-height: 88vh; max-height: 88dvh; padding: 0;
+      border: 1px solid var(--edge); border-radius: 20px; color: var(--ink); background: var(--surface);
+      box-shadow: 0 18px 70px #10092c38; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-wrap: anywhere;
+    }
+    #browserCheck:not([open]) { display: none; }
+    #browserCheck[open] { display: flex; flex-direction: column; overflow: hidden; }
+    #browserCheck::backdrop { background: #100d236b; }
+    #browserCheck .check-bar, #browserCheck .check-actions {
+      display: flex; align-items: center; gap: 12px; padding: 16px 20px; flex: none;
+    }
+    #browserCheck .check-bar { border-bottom: 1px solid var(--edge); }
+    #browserCheck .check-emblem { display: grid; place-items: center; flex: none; width: 42px; height: 42px; background: var(--pale); color: var(--key); border-radius: 12px; }
+    #browserCheck h2 { display: block; font-size: 19px; line-height: 1.25; margin: 0 0 3px; color: var(--ink); letter-spacing: -.025em; }
+    #browserCheck .check-summary { color: var(--sub); font-size: 13px; }
+    #browserCheck .check-scroll { padding: 0 20px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #browserCheck ul { padding: 0; margin: 0; list-style: none; }
+    #browserCheck li { display: grid; gap: 4px 10px; padding: 13px 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    #browserCheck li + li { border-top: 1px solid var(--edge); }
+    #browserCheck strong { font-weight: 650; color: var(--ink); }
+    #browserCheck small { grid-column: 1 / -1; color: var(--sub); font-size: 13px; line-height: 1.45; }
+    #browserCheck .check-badge { border-radius: 999px; background: var(--bg); color: var(--sub); font-size: 12px; line-height: 1.45; padding: 3px 9px; font-weight: 650; }
+    #browserCheck [data-result="pass"] .check-badge { color: #03614e; background: #e0f6ee; }
+    #browserCheck [data-result="info"] .check-badge { color: var(--key); background: var(--pale); }
+    #browserCheck [data-result="warn"] .check-badge { color: #814900; background: #fff0cf; }
+    #browserCheck [data-result="fail"] .check-badge { color: #a0143c; background: #ffe6ee; }
+    #browserCheck .check-note { margin: 0 0 16px; background: var(--bg); color: var(--sub); padding: 10px 12px; border-radius: 10px; font-size: 13px; }
+    #browserCheck .check-actions { justify-content: flex-end; border-top: 1px solid var(--edge); padding-block: 12px; flex-wrap: wrap; }
+    #browserCheck .check-done { border-color: transparent; background: var(--key); color: var(--surface); }
+    #browserCheck .check-done:hover { background: var(--deep); }
+    #browserCheck :disabled { opacity: .63; cursor: default; }
+    @media screen and (prefers-color-scheme: dark) {
+      #browserCheck [data-result="pass"] .check-badge { color: #88ebce; background: #123e35; }
+      #browserCheck [data-result="warn"] .check-badge { color: #ffe09f; background: #493416; }
+      #browserCheck [data-result="fail"] .check-badge { color: #ffb1c7; background: #542035; }
+    }
+    @media (max-width: 450px), (max-height: 530px) {
+      #browserCheck .check-scroll, #browserCheck .check-bar, #browserCheck .check-actions { padding-inline: 14px; }
+      #browserCheck .check-bar, #browserCheck .check-actions { padding-block: 10px; gap: 8px; }
+      #browserCheck .check-actions button { padding-inline: 10px; flex: 1; }
+    }
+    @media (max-height: 340px) {
+      #browserCheck { max-height: 96vh; max-height: 96dvh; }
+      #browserCheck .check-bar, #browserCheck .check-actions { padding-block: 6px; }
+    }
+    @media (max-height: 210px) {
+      #browserCheck[open] { overflow-y: auto; }
+      #browserCheck .check-scroll { flex-shrink: 0; }
+    }
+    @media print { .topbar .check-browser, #browserCheck, #browserCheck::backdrop { display: none !important; } }
+    #browserCheck.check-fallback { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 9999; box-shadow: 0 0 0 100vmax #100d236b; }
   </style>
 </head>
 <body>
@@ -361,6 +440,10 @@
         <h1>AufnahmeStudio</h1>
         <div class="sub">Audio, Bildschirm &amp; Podcast</div>
       </div>
+      <button type="button" class="check-browser" id="testBrowser" aria-haspopup="dialog" aria-controls="browserCheck" hidden>
+        <svg aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="14" rx="3"/><path d="M5.5 11H8l2-4 3.3 7 2.1-4H18M8 21h8m-4-3v3"/></svg><span>Browser testen</span>
+      </button>
+      <noscript>Für den Browsertest bitte JavaScript aktivieren.</noscript>
       <a class="github-link" href="https://github.com/GodModeAI2025/audio-screen-studio" target="_blank" rel="noopener noreferrer"
          aria-label="AufnahmeStudio auf GitHub öffnen (neuer Tab)" title="AufnahmeStudio auf GitHub öffnen (neuer Tab)">
         <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 98 96" fill="currentColor">
@@ -4947,5 +5030,312 @@ zLUx6Shb+EoIhrEFKSVOUZ9jGnRstNyeJXS6gBJ+CSaJpygyWvQHVCUyVynzwUFAXiLOsilSD852J6LK
 Fhiu4r0VLwEpBNkp09Dq82L2tC9268b++Bdqyk+f14//EFJ9QphosoBcfwUC/hyqKvdcNTdkt+ne74k2ukyVSNUNjqinyGCURXd1wvrBCLcErkJepNOiMU5F
 uiq7epUn9AYL/tUvRNMT/7RgYwH7y/uqOnscGMF/+d2KJx0sGACxdCKsmgMo2OnoHuoaQSaP/tliNofaMIFg/d1i329u/KUUtPXvwnNAfc98ZdeDbw+j2bSw
 msl1GUTiMIjfl8n3X191lPOqfX/V3f/6P4ugCBSalAIA</script>
+
+  <dialog id="browserCheck" aria-labelledby="checkTitle" aria-describedby="checkNote">
+    <div class="check-bar">
+      <span class="check-emblem"><svg aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="14" rx="3"/><path d="M5.5 11H8l2-4 3.3 7 2.1-4H18M8 21h8m-4-3v3"/></svg></span>
+      <div>
+        <h2 id="checkTitle">Browsertest</h2>
+        <div class="check-summary" role="status" aria-atomic="true"></div>
+      </div>
+    </div>
+    <div class="check-scroll" tabindex="0" role="region" aria-label="Prüfergebnisse">
+      <ul></ul>
+      <p class="check-note" id="checkNote">Der Test startet keine Aufnahme, lädt kein Sprachpaket herunter und verbindet sich mit keinem Gast.</p>
+    </div>
+    <div class="check-actions">
+      <button type="button" class="check-repeat">Erneut testen</button>
+      <button type="button" class="check-done" autofocus>Schließen</button>
+    </div>
+  </dialog>
+  <script>
+  // Independent of application startup and deliberately opt-in.
+  (() => {
+    const trigger = document.getElementById("testBrowser");
+    const dialog = document.getElementById("browserCheck");
+    const list = dialog.querySelector("ul");
+    const summary = dialog.querySelector(".check-summary");
+    const repeat = dialog.querySelector(".check-repeat");
+    const done = dialog.querySelector(".check-done");
+    const pass = detail => ({ state: "pass", label: "Bestanden", detail });
+    const info = detail => ({ state: "info", label: "Erkannt", detail });
+    const warn = (label, detail) => ({ state: "warn", label, detail });
+    const unique = () => "browser-check-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    const checks = [];
+    function check(id, title, probe, help, required = false, timeout = 3000) {
+      checks.push({ id, title, probe, help, required, timeout });
+    }
+
+    // Open only a fresh scratch database. Never write to an existing store.
+    check("database", "Lokales Speichern", async release => {
+      if (!window.indexedDB) throw new Error();
+      const name = unique();
+      let db, owned = false, cancelled = false;
+      function drop() {
+        if (db) db.close();
+        if (!owned) return;
+        owned = false;
+        return indexedDB.deleteDatabase(name);
+      }
+      release(() => { cancelled = true; drop(); });
+      const open = indexedDB.open(name, 1);
+      open.onupgradeneeded = e => {
+        if (cancelled || e.oldVersion !== 0) { open.transaction.abort(); return; }
+        db = open.result;
+        owned = true;
+        db.createObjectStore("sample");
+      };
+      await new Promise((resolve, reject) => {
+        open.onerror = open.onblocked = reject;
+        open.onsuccess = () => {
+          db = open.result;
+          if (!owned || cancelled) { db.close(); reject(); return; }
+          resolve();
+        };
+      });
+      const value = await new Blob([name]).arrayBuffer();
+      function transact(mode, action) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction("sample", mode);
+          tx.onabort = reject;
+          const request = action(tx.objectStore("sample"));
+          tx.oncomplete = () => resolve(request.result);
+        });
+      }
+      try {
+        await transact("readwrite", store => store.put(value, "probe"));
+        const saved = await transact("readonly", store => store.get("probe"));
+        if (!(saved instanceof ArrayBuffer) || await new Blob([saved]).text() !== name) throw new Error();
+      } finally {
+        const remove = drop();
+        if (remove) await new Promise((resolve, reject) => {
+          remove.onerror = remove.onblocked = reject;
+          remove.onsuccess = resolve;
+        });
+      }
+      return pass("Eine kleine Testdatei wurde in IndexedDB gespeichert, gelesen und gelöscht.");
+    }, "Aufnahmen können verloren gehen. Erlaube Website-Daten, prüfe den Speicherplatz und lade wichtige Spuren direkt herunter.", true, 5000);
+
+    check("microphone", "Mikrofon", async () => {
+      if (!window.isSecureContext || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function")
+        return warn("Fehlt", "Öffne die App direkt über HTTPS in einem Browser mit Mikrofonzugriff.");
+      let permission;
+      try { permission = await navigator.permissions.query({ name: "microphone" }); } catch {}
+      if (permission && permission.state === "denied")
+        return warn("Gesperrt", "Erlaube den Mikrofonzugriff in den Website- und Systemeinstellungen und teste erneut.");
+      return info(permission && permission.state === "granted" ?
+        "Zugriff erlaubt. Für den Pegeltest im Podcast „Mikrofon testen“ wählen." :
+        "Beim Aufnahmestart prüft der Browser die Freigabe. Im Podcast kannst du das Mikrofon vorher testen.");
+    }, "Prüfe die Mikrofoneinstellungen und öffne das Studio über HTTPS.");
+    check("audio", "Audioaufnahme", () => {
+      if (!(window.AudioContext || window.webkitAudioContext) || typeof MediaRecorder !== "function")
+        return warn("Fehlt", "Für eine Soloaufnahme brauchst du Web Audio und MediaRecorder. Nutze einen aktuellen Browser.");
+      const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      const type = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+      return type ? info("Der Browser meldet Unterstützung für " + (type.startsWith("audio/webm") ? "WebM" : type.startsWith("audio/ogg") ? "Ogg" : "MP4") + ". Es wurde kein Ton aufgenommen.")
+        : warn("Offen", "Kein Aufnahmeformat bestätigt. Wähle im Studio „Automatisch“ und teste mit einer kurzen Aufnahme.");
+    }, "Die Aufnahmeformate ließen sich nicht prüfen. Nutze eine aktuelle Browserversion.");
+    check("screen", "Bildschirmaufnahme", () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder)
+        return warn("Fehlt", "Öffne die App über HTTPS auf einem Computer mit Bildschirmfreigabe.");
+      const format = ["video/webm;codecs=vp9,opus", "video/webm", "video/mp4"].find(type =>
+        MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(type));
+      return format ? info("Ein Videoformat ist verfügbar. Wähle das Fenster und den Ton erst beim Aufnahmestart.")
+        : warn("Offen", "Die Bildschirmfreigabe ist vorhanden, aber kein Videoformat bestätigt. Wähle „Automatisch“.");
+    }, "Prüfe die Bildschirmfreigabe im Browser und im Betriebssystem.");
+    check("speech", "Deutsche Transkription", async () => {
+      const SR = [window.SpeechRecognition, window.webkitSpeechRecognition].find(api =>
+        api && api.prototype && "processLocally" in api.prototype && typeof api.available === "function");
+      if (!SR) return warn("Fehlt", "Lokale Spracherkennung fehlt. Teste einen aktuellen Chrome-Browser am Computer oder ergänze das Transkript von Hand.");
+      // Chromium Headless Shell exposes the API without the speech service.
+      // Calling available() there can terminate the renderer instead of rejecting.
+      if (!window.chrome && /HeadlessChrome\//.test(navigator.userAgent))
+        return warn("Nicht geprüft", "Prüfe das deutsche Sprachpaket im vollständigen Browser.");
+      const state = await SR.available({ langs: ["de-DE"], processLocally: true });
+      if (state === "available") return info("Der Browser meldet Deutsch als lokal verfügbar. Es wurde keine Sprache aufgenommen.");
+      if (state === "downloading") return warn("Lädt", "Das deutsche Sprachpaket wird geladen. Teste danach erneut.");
+      if (state === "downloadable" && typeof SR.install === "function")
+        return warn("Einrichten", "Aktiviere die Transkription und wähle „Deutsch installieren“. Der Browsertest installiert nichts.");
+      return warn("Fehlt", "Deutsch ist lokal nicht verfügbar. Du kannst weiterhin ohne Transkription aufnehmen, wenn die Aufnahme unterstützt wird.");
+    }, "Öffne die App direkt im Browser und prüfe die Website-Berechtigungen für lokale Spracherkennung.");
+    check("podcast", "Podcast-Aufnahmespuren", async release => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection || !window.indexedDB)
+        return warn("Fehlt", "Für einen Podcast brauchst du Mikrofonzugriff, WebRTC und lokalen Speicher. Prüfe die Einzelhinweise.");
+      if (!window.isSecureContext || !window.AudioContext || !window.AudioWorkletNode ||
+          !window.WebSocket || !window.crypto || !crypto.subtle || !crypto.randomUUID)
+        return warn("Fehlt", "Für Podcast-Spuren brauchst du HTTPS, Web Audio mit AudioWorklet, Web Crypto und WebSocket.");
+      // A single offline render never opens the speakers or a microphone.
+      if (typeof OfflineAudioContext !== "function" || !("audioWorklet" in OfflineAudioContext.prototype))
+        return warn("Nicht geprüft", "Der Browser kann den Audioprozessor nicht offline testen. Probiere den Mikrofontest im Podcast.");
+      const context = new OfflineAudioContext(1, 128, 48000);
+      const code = 'registerProcessor("browser-test", class extends AudioWorkletProcessor { process(inputs, outputs) { outputs[0][0][0] = 0.25; return false; } })';
+      const url = location.protocol === "file:" ? "data:text/javascript," + encodeURIComponent(code) :
+        URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      release(() => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); });
+      await context.audioWorklet.addModule(url);
+      const probe = new AudioWorkletNode(context, "browser-test");
+      release(() => { probe.disconnect(); probe.port.close(); });
+      probe.connect(context.destination);
+      const rendered = await context.startRendering();
+      if (rendered.getChannelData(0)[0] !== 0.25) throw new Error();
+      return pass("Ein Audioprozessor hat ein Testsignal ohne Tonausgabe verarbeitet. Prüfe deinen Ton im Podcast.");
+    }, "Der Audioprozessor konnte nicht geladen werden. Öffne das Studio über HTTPS in einem aktuellen Browser.", false, 5000);
+
+    // Two local endpoints, no invitation, signaling service, STUN or TURN server.
+    check("rtc", "Verbindung für Gäste", async release => {
+      if (typeof RTCPeerConnection !== "function") return warn("Fehlt", "WebRTC ist nicht verfügbar. Teste den Podcast vorab mit einem Gast und einem anderen Browser.");
+      const a = new RTCPeerConnection({ iceServers: [] });
+      release(() => a.close());
+      const b = new RTCPeerConnection({ iceServers: [] });
+      release(() => b.close());
+      let stopped = false;
+      release(() => { stopped = true; });
+      const channel = a.createDataChannel("browser-check");
+      release(() => channel.close());
+      return new Promise((resolve, reject) => {
+        function relay(from, to) {
+          const pending = [];
+          from.onicecandidate = ({ candidate }) => {
+            if (stopped || !candidate) return;
+            if (to.remoteDescription) to.addIceCandidate(candidate).catch(reject);
+            else pending.push(candidate);
+          };
+          return async description => {
+            await to.setRemoteDescription(description);
+            for (const candidate of pending) await to.addIceCandidate(candidate);
+          };
+        }
+        const offer = relay(a, b), answer = relay(b, a);
+        function send(port, message) {
+          if (stopped) return;
+          try { port.send(message); } catch (error) { reject(error); }
+        }
+        b.ondatachannel = e => {
+          const incoming = e.channel;
+          release(() => incoming.close());
+          incoming.onerror = reject;
+          incoming.onmessage = msg => { if (msg.data === "probe") send(incoming, "antwort"); };
+        };
+        channel.onerror = reject;
+        channel.onopen = () => send(channel, "probe");
+        channel.onmessage = e => {
+          if (e.data === "antwort") resolve(pass("Über WebRTC wurden lokal in beide Richtungen Daten übertragen. Einladung und Verbindung zu Gästen sind noch nicht getestet."));
+        };
+        async function connect() {
+          await a.setLocalDescription(await a.createOffer());
+          await offer(a.localDescription);
+          await b.setLocalDescription(await b.createAnswer());
+          await answer(b.localDescription);
+        }
+        connect().catch(reject);
+      });
+    }, "Im lokalen Test kam keine WebRTC-Antwort an. Teste den Podcast vorab mit einem Gast und einem anderen Browser.", false, 5000);
+
+    check("worker", "MP3-Export", async release => {
+      if (typeof Worker !== "function") return warn("Fehlt", "Die Hintergrundverarbeitung ist gesperrt. Nutze für Podcast-Spuren den WAV-Export.");
+      if (typeof DecompressionStream !== "function") return warn("Fehlt", "Für MP3 fehlt die GZIP-Unterstützung. Nutze den WAV-Export.");
+      const compressed = Uint8Array.of(31,139,8,0,0,0,0,0,0,3,75,4,0,67,190,183,232,1,0,0,0);
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+      if (await new Response(stream).text() !== "a") throw new Error();
+      const url = URL.createObjectURL(new Blob(['onmessage = e => postMessage(e.data)'], { type: "text/javascript" }));
+      release(() => URL.revokeObjectURL(url));
+      const worker = new Worker(url);
+      release(() => worker.terminate());
+      return new Promise((resolve, reject) => {
+        worker.onmessage = e => { if (e.data === "probe") resolve(pass("GZIP und Hintergrundverarbeitung funktionieren. Es wurde keine Aufnahme kodiert.")); };
+        worker.onerror = e => { e.preventDefault(); reject(); };
+        worker.postMessage("probe");
+      });
+    }, "Die Hintergrundverarbeitung ist gesperrt. Nutze für Podcast-Spuren den WAV-Export.");
+
+    let current;
+    // Each run owns its resources. A late reply cannot update a new dialog.
+    function stop() {
+      if (current) for (const cancel of current) cancel();
+      current = null;
+    }
+    function run() {
+      stop();
+      const session = current = [];
+      repeat.disabled = true;
+      // Detach the list to cancel any still-running keyboard or touch scroll.
+      const area = list.parentElement;
+      area.remove();
+      list.textContent = "";
+      dialog.querySelector(".check-actions").before(area);
+      area.scrollTop = 0;
+      summary.textContent = "Prüfung läuft …";
+      let left = checks.length, notes = 0, problems = 0;
+      for (const test of checks) {
+        const row = document.createElement("li");
+        const title = document.createElement("strong");
+        const badge = document.createElement("span");
+        const text = document.createElement("small");
+        row.dataset.check = test.id;
+        row.dataset.result = "pending";
+        title.textContent = test.title;
+        badge.className = "check-badge";
+        badge.textContent = "Läuft …";
+        row.append(title, badge, text);
+        list.append(row);
+        const cleanups = [];
+        let ended = false;
+        const clean = fn => { try { fn(); } catch {} };
+        const release = fn => ended ? clean(fn) : cleanups.push(fn);
+        const fallback = label => ({ state: test.required ? "fail" : "warn", label, detail: test.help });
+        const timer = setTimeout(() => finish(fallback("Zeitlimit")), test.timeout);
+        function finish(result) {
+          if (ended) return;
+          ended = true;
+          clearTimeout(timer);
+          cleanups.reverse().forEach(clean);
+          if (!result || current !== session) return;
+          row.dataset.result = result.state;
+          badge.textContent = result.label;
+          text.textContent = result.detail;
+          if (result.state === "fail") problems++;
+          if (result.state === "warn") notes++;
+          if (--left) {
+            summary.textContent = (checks.length - left) + " von " + checks.length + " abgeschlossen …";
+            return;
+          }
+          repeat.disabled = false;
+          summary.textContent = problems ? (problems === 1 ? "Eine wichtige Funktion ist eingeschränkt" : problems + " wichtige Funktionen sind eingeschränkt") :
+            notes ? notes + (notes === 1 ? " Hinweis" : " Hinweise") + " zu " + checks.length + " Prüfungen" :
+            checks.length + " Prüfungen ohne Auffälligkeiten";
+        }
+        session.push(() => finish(null));
+        Promise.resolve().then(() => !ended && test.probe(release))
+          .then(finish, () => finish(fallback("Fehlgeschlagen")));
+      }
+    }
+    trigger.addEventListener("click", () => {
+      if (dialog.hasAttribute("open")) return;
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else {
+        dialog.setAttribute("open", "");
+        dialog.classList.add("check-fallback");
+      }
+      run();
+      done.focus({ preventScroll: true });
+    });
+    repeat.addEventListener("click", () => { done.focus({ preventScroll: true }); run(); });
+    function closeTest() {
+      stop();
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+      trigger.focus({ preventScroll: true });
+    }
+    done.addEventListener("click", closeTest);
+    dialog.addEventListener("close", () => { if (!dialog.hasAttribute("open")) stop(); });
+    dialog.addEventListener("cancel", e => { e.preventDefault(); closeTest(); });
+    dialog.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Escape") { e.preventDefault(); closeTest(); }
+    });
+    window.addEventListener("pagehide", () => { if (dialog.hasAttribute("open")) closeTest(); });
+    trigger.hidden = false;
+  })();
+  </script>
 </body>
 </html>
