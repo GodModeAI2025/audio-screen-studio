@@ -35,6 +35,29 @@ export class Recorder {
   static async history(){
     return txn('takes','readonly',s=>s.getAll());
   }
+  // This is a local lookup key, never an access token. Keep it separate
+  // from the wrapped credential, which is erased after confirmation.
+  static async scope(room,invitation){
+    return hash(new TextEncoder().encode(JSON.stringify([location.origin,room,invitation])));
+  }
+  static async forget(t){
+    const database=await db();
+    return new Promise((ok,no)=>{
+      const x=database.transaction(['takes','parts'],'readwrite');
+      const takes=x.objectStore('takes'),parts=x.objectStore('parts'),row=takes.get(t.key);
+      let deleted=false;
+      row.onsuccess=()=>{
+        const saved=row.result;
+        if(!saved||!saved.complete||!saved.closed||saved.member!==t.member||saved.id!==t.id||saved.scope!==t.scope)return;
+        // Bound by the full take key. Never delete another seat or recording.
+        parts.delete(IDBKeyRange.bound([t.key,'',0],[t.key,'\uffff',Number.MAX_SAFE_INTEGER]));
+        takes.delete(t.key);
+        deleted=true;
+      };
+      x.oncomplete=()=>ok(deleted);
+      x.onabort=()=>no(x.error||Error('Die lokale Kopie konnte nicht entfernt werden.'));
+    });
+  }
   async restore(){
     const list=await Recorder.history();
     this.own=list.filter(t=>t.member===this.member);
@@ -50,7 +73,7 @@ export class Recorder {
   }
   async begin(active,sources,delta=0){
     if(this.live||this.own.some(t=>t.id===active.id))return;
-    const t={key:this.member+'.'+active.id,id:active.id,member:this.member,created:Date.now(),recovery:this.recovery,started:performance.now(),
+    const t={key:this.member+'.'+active.id,id:active.id,member:this.member,created:Date.now(),recovery:this.recovery,scope:this.scope,title:active.title,started:performance.now(),
       parts:{},closed:false,complete:false,interrupted:false,delta:Math.max(0,delta)};
     await save('takes',t);
     this.live=t;this.own.push(t);

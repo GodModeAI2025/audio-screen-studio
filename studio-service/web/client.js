@@ -50,6 +50,7 @@ if(guest){
   $('mac').href='aufnahmestudio://studio/join?origin='+encodeURIComponent(origin)+location.hash;
   $('privacy').textContent+=' Bei ausstehender Übertragung kannst du in diesem Browser mit demselben Link fortfahren.';
   offerRecovery().catch(err);
+  showHistory().catch(err);
 }
 action('check',async()=>{
   if(stream){
@@ -187,6 +188,7 @@ action('enter',async()=>{
       $('saved').textContent=message;actions();
       if(kind==='fatal')void stopSession().catch(err);
     },recovery);
+    if(guest)rec.scope=await Recorder.scope(match[1],match[2]);
     await rec.restore();
     joined=true;
     line=new Line({origin,token:seat.token,status:notice,
@@ -246,7 +248,69 @@ action('production',async()=>{
     $('label').value=text;
   }
 },'submit');
-action('send',async()=>{await line.act('chat',{text:$('text').value});$('text').value=''},'submit');
+action('send',async()=>{
+  const text=$('text').value;
+  if(!text.trim())throw Error('Schreibe zuerst eine Nachricht.');
+  await line.act('chat',{text});
+  if($('text').value===text)$('text').value='';
+},'submit');
+async function showHistory(){
+  const scope=await Recorder.scope(match[1],match[2]);
+  const list=(await Recorder.history()).filter(t=>t.scope===scope&&t.complete&&t.closed);
+  if(!list.length)return;
+  $('history').hidden=false;
+  for(const t of list.sort((a,b)=>b.created-a.created)){
+    const row=document.createElement('div'),title=document.createElement('strong'),when=document.createElement('p');
+    const links=document.createElement('div'),load=document.createElement('button'),remove=document.createElement('button');
+    const name=(t.title||'Aufnahme')+' · '+t.id.slice(0,8);
+    const bytes=Object.values(t.parts).reduce((n,p)=>n+p.bytes,0),blobs=[];
+    row.className='saved-file';links.className='links';remove.className='erase';
+    title.textContent=name;
+    when.textContent=(t.interrupted?'Teilaufnahme · ':'')+new Date(t.created).toLocaleString('de-DE')+' · '+(bytes/1e6).toLocaleString('de-DE',{maximumFractionDigits:2})+' MB';
+    load.textContent='Spuren anzeigen';
+    load.setAttribute('aria-label','Spuren anzeigen für '+name);
+    load.setAttribute('aria-expanded','false');
+    function clear(){
+      for(const src of blobs)URL.revokeObjectURL(src);
+      blobs.length=0;links.replaceChildren();
+    }
+    load.onclick=async()=>{
+      if(load.disabled)return;
+      load.disabled=true;
+      try{
+        $('fileStatus').textContent='';
+        if(blobs.length){clear()}
+        else{
+          for(const [file,data] of await new Recorder(t.member).copies(t)){
+            const a=document.createElement('a');
+            a.href=URL.createObjectURL(data);blobs.push(a.href);
+            a.download=t.id.slice(0,8)+'-'+file;
+            a.textContent=a.download;
+            links.append(a);
+          }
+          if(!blobs.length)$('fileStatus').textContent='Es ist keine abspielbare Spur gespeichert.';
+        }
+        load.textContent=blobs.length?'Spuren ausblenden':'Spuren anzeigen';
+        load.setAttribute('aria-label',load.textContent+' für '+name);
+        load.setAttribute('aria-expanded',String(!!blobs.length));
+      }catch{clear();$('fileStatus').textContent='Die Kopie ist in diesem Browser nicht mehr vollständig verfügbar.'}
+      finally{load.disabled=false}
+    };
+    remove.textContent='Kopie löschen';
+    remove.setAttribute('aria-label','Kopie löschen für '+name);
+    remove.onclick=async()=>{
+      if(load.disabled||!confirm('„'+name+'“ von diesem Gerät löschen? Beim Dienst und bei der Leitung bleiben die Spuren erhalten.'))return;
+      remove.disabled=load.disabled=true;
+      try{
+        const deleted=await Recorder.forget(t);
+        clear();row.remove();
+        $('fileStatus').textContent=deleted?'Lokale Kopie gelöscht.':'Diese Kopie ist nicht mehr verfügbar.';
+        $('history').querySelector('summary').focus();
+      }catch(error){$('fileStatus').textContent=error.message;remove.disabled=load.disabled=false}
+    };
+    row.append(title,when,load,remove,links);$('past').append(row);
+  }
+}
 async function addCopies(recorder,target,links){
   for(const url of links)URL.revokeObjectURL(url);
   links.length=0;target.replaceChildren();

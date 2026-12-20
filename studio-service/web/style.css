@@ -71,3 +71,13 @@ li button{font-size:.92rem;padding:.45rem .75rem}
 label.inline{align-items:center;min-height:44px}
 #downloads,#rescued{overflow-wrap:anywhere}
 #preview:not(.has-picture) #self{display:none}
+#history{background:var(--panel);border:1px solid var(--line);border-radius:1rem;margin:1rem 0;padding:.4rem 1rem}
+#history summary{color:var(--brand);font-weight:620;cursor:pointer;padding:.7rem 0;min-height:44px}
+#history summary:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+#history p{font-size:.92rem;margin-bottom:.6rem}
+.saved-file{border-top:1px solid var(--line);margin-top:.8rem;padding:.9rem 0;overflow-wrap:anywhere;display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.saved-file strong,.saved-file p{flex-basis:100%}
+.saved-file button{font-size:.93rem}
+.saved-file .erase{color:var(--warn)}
+.saved-file a{display:inline-flex;align-items:center;min-height:44px;margin-right:.8rem}
+.saved-file .links{flex-basis:100%}

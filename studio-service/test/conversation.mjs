@@ -4,7 +4,7 @@ import {syntheticDevices} from './media.mjs';
 import {createRequire} from 'node:module';
 import {serve} from '../main.mjs';
 import {secret,digest} from '../store.mjs';
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -84,6 +84,33 @@ try{
     assert(frames>0);
     console.log('Spur',lane.track,lane.n,'Abschnitte,',frames,'dekodierte Frames.');
   }
+  const guestId=count.find(r=>r.track==='screen').member;
+  await g.click('#leave');
+  await g.click('#history summary');
+  const view=g.locator('#past button:not(.erase)');
+  await view.click();
+  await g.locator('#past a').nth(2).waitFor();
+  assert.equal(await g.locator('#past a').count(),3);
+  assert(await g.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  for (const track of ['audio','video','screen']) {
+    const dl=g.waitForEvent('download');
+    await g.locator('#past a',{hasText:'-'+track+'.'}).click();
+    const data=readFileSync(await (await dl).path());
+    const pieces=a.list('SELECT data FROM chunks WHERE member=? AND track=? ORDER BY seq',guestId,track);
+    assert.equal(digest(data),digest(Buffer.concat(pieces.map(c=>c.data))));
+  }
+  await view.click();assert.equal(await g.locator('#past a').count(),0);
+  assert.equal(await view.getAttribute('aria-expanded'),'false');
+  await view.click();await g.locator('#past a').nth(2).waitFor();
+  g.once('dialog',d=>d.dismiss());await g.click('#past button.erase');
+  assert.equal(await g.locator('#past a').count(),3);
+  g.once('dialog',d=>d.accept());await g.click('#past button.erase');
+  await g.getByText('Lokale Kopie gelöscht.').waitFor();
+  assert.equal(await g.locator('#past a').count(),0);
+  await g.reload();await g.waitForTimeout(500);
+  assert(!await g.isVisible('#history'));
+  assert.equal(a.list('SELECT * FROM chunks').length,count.reduce((n,r)=>n+r.n,0));
+  console.log('PASS Drei lokale Gastkopien bytegleich. Anzeigen, Ausblenden, Abbrechen und Löschen ohne Änderung beim Dienst.');
   assert.deepEqual(errors,[]);
   console.log('PASS Empfang, Chat, Freigabe, Stummschalten und fünf herunterladbare Spuren');
 }catch(e){
