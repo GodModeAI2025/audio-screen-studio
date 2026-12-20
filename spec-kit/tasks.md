@@ -9,3 +9,13 @@
 - [x] Export als `.srt`, `.vtt`, `.md`, `.webm` und clientseitiger `.wav`-Download umsetzen
 - [x] IndexedDB-Medienbibliothek mit Wiedergabe, Speed-Control und sofort abspielbarer Demo-Aufnahme bauen
 - [x] BroadcastChannel Multi-Tab-Sync & JS-Syntaxprüfung durchführen
+
+## Podcast
+
+- [x] Getrennte Vorbereitung für Host und Gäste mit Einwilligung, Soundcheck und optionaler deutscher Erkennung
+- [x] Einladung, Einlass, Begrenzung auf drei Gäste und Gespräch ohne eigene Rückleitung
+- [x] Gemeinsamer Countdown mit Abbruch und erneutem Start im Raum
+- [x] Getrennte lokale PCM-Spuren mit Empfangsbestätigung, Wiederverbindung und WAV-Gastkopie
+- [x] Unterbrechungen und fehlenden Speicher sichtbar behandeln
+- [x] Folgebearbeitung und Export als getrennte WAVs, Mix, Text, Kapitel und ZIP
+- [x] Synthetische Browserläufe mit Frequenzmessung, tatsächlichen Downloads, WebRTC und lokaler deutscher Erkennung dokumentieren
