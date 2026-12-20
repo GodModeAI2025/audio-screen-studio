@@ -1,12 +1,64 @@
-:root{font:14px -apple-system,system-ui;color-scheme:light dark}
-body{margin:8px 12px}
-.points,.buttons{display:flex;justify-content:space-between;align-items:center;gap:12px}
-input,button{font:inherit;border:1px solid #87879880;border-radius:8px;padding:8px}
-input{width:93px;font-variant-numeric:tabular-nums}
-button{color:inherit;background:transparent}button:enabled{cursor:pointer}
-#cut{background:#5a3bc9;color:white;border:0}
-button:disabled{opacity:.52}
-#bar{position:relative;margin:17px 0;height:26px;background:#8882;border-radius:6px;overflow:hidden}
-span{display:block;position:absolute;inset:0;background:linear-gradient(100deg,#504ab9,#7565df,#098686);border-inline:2px solid #202145}
-output{font-variant-numeric:tabular-nums}
-:focus-visible{outline:2px solid #8a75ef;outline-offset:2px}
+:root {
+  font:
+    14px -apple-system,
+    system-ui;
+  color-scheme: light dark;
+}
+body {
+  margin: 8px 12px;
+}
+.points,
+.buttons {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+input,
+button {
+  font: inherit;
+  border: 1px solid #87879880;
+  border-radius: 8px;
+  padding: 8px;
+}
+input {
+  width: 93px;
+  font-variant-numeric: tabular-nums;
+}
+button {
+  color: inherit;
+  background: transparent;
+}
+button:enabled {
+  cursor: pointer;
+}
+#cut {
+  background: #5a3bc9;
+  color: white;
+  border: 0;
+}
+button:disabled {
+  opacity: 0.52;
+}
+#bar {
+  position: relative;
+  margin: 17px 0;
+  height: 26px;
+  background: #8882;
+  border-radius: 6px;
+  overflow: hidden;
+}
+span {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, #504ab9, #7565df, #098686);
+  border-inline: 2px solid #202145;
+}
+output {
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: 2px solid #8a75ef;
+  outline-offset: 2px;
+}

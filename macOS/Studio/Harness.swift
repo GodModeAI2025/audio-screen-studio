@@ -8,183 +8,247 @@ import WebKit
 /// Runs in the built app, with its own journal and a synthetic microphone/camera.
 /// Access through the two explicit Debug-only switches in Tests/desktop.mjs.
 @MainActor final class StudioHarness {
-    let model:StudioModel
-    let root:URL
-    init(_ model:StudioModel){self.model=model;root=model.journal.root}
-    func write(_ name:String,_ text:String="ok")throws{
-        try Data(text.utf8).write(to:root.appendingPathComponent(name),options:.atomic)
+    let model: StudioModel
+    let root: URL
+    init(_ model: StudioModel) {
+        self.model = model
+        root = model.journal.root
     }
-    func wait(_ what:String,_ condition:()->Bool)async throws {
+    func write(_ name: String, _ text: String = "ok") throws {
+        try Data(text.utf8).write(to: root.appendingPathComponent(name), options: .atomic)
+    }
+    func wait(_ what: String, _ condition: () -> Bool) async throws {
         for _ in 0..<650 {
-            if condition(){return}
-            try await Task.sleep(for:.milliseconds(25))
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(25))
         }
-        throw StudioError(what+" · "+model.status+" · "+model.lastFailure+" · ready \(model.ready) approved \(model.accepted) consent \(model.participant?.consent ?? -1) host \(model.host) invite \(!model.invitation.isEmpty)")
+        throw StudioError(
+            what + " · " + model.status + " · " + model.lastFailure
+                + " · ready \(model.ready) approved \(model.accepted) consent \(model.participant?.consent ?? -1) host \(model.host) invite \(!model.invitation.isEmpty)"
+        )
     }
-    func flag(_ file:String)async throws{
-        try await wait(file){FileManager.default.fileExists(atPath:self.root.appendingPathComponent(file).path)}
+    func flag(_ file: String) async throws {
+        try await wait(file) { FileManager.default.fileExists(atPath: self.root.appendingPathComponent(file).path) }
     }
-    func screenshot(_ name:String,sheet:Bool=false)async throws{
-        try await Task.sleep(for:.milliseconds(380))
-        guard let window=NSApp.windows.first(where:{$0.isVisible && $0.canBecomeMain && $0.contentView != nil}),
-              let view=(sheet ? window.attachedSheet:window)?.contentView else{throw StudioError("Fenster fehlt · "+name)}
+    func screenshot(_ name: String, sheet: Bool = false) async throws {
+        try await Task.sleep(for: .milliseconds(380))
+        guard
+            let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain && $0.contentView != nil }),
+            let view = (sheet ? window.attachedSheet : window)?.contentView
+        else { throw StudioError("Fenster fehlt · " + name) }
         view.layoutSubtreeIfNeeded()
-        let frame=view.bounds
-        if model.area == .stage && !sheet{
-            try checkStudio(frame.contains(model.controlBounds),"Bedienung abgeschnitten · "+name)
+        let frame = view.bounds
+        if model.area == .stage && !sheet {
+            try checkStudio(frame.contains(model.controlBounds), "Bedienung abgeschnitten · " + name)
         }
-        guard let rep=view.bitmapImageRepForCachingDisplay(in:frame) else{throw StudioError("Bild fehlt.")}
-        view.cacheDisplay(in:frame,to:rep)
-        let surface=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:rep.pixelsWide,pixelsHigh:rep.pixelsHigh,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
-        let canvas=NSGraphicsContext(bitmapImageRep:surface)!
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: frame) else { throw StudioError("Bild fehlt.") }
+        view.cacheDisplay(in: frame, to: rep)
+        let surface = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: rep.pixelsWide, pixelsHigh: rep.pixelsHigh, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+            bitsPerPixel: 0)!
+        let canvas = NSGraphicsContext(bitmapImageRep: surface)!
         NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current=canvas
-        let box=CGRect(x:0,y:0,width:rep.pixelsWide,height:rep.pixelsHigh)
-        view.effectiveAppearance.performAsCurrentDrawingAppearance {NSColor.windowBackgroundColor.setFill();box.fill()}
-        if let cg=rep.cgImage{canvas.cgContext.draw(cg,in:box)}
+        NSGraphicsContext.current = canvas
+        let box = CGRect(x: 0, y: 0, width: rep.pixelsWide, height: rep.pixelsHigh)
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            NSColor.windowBackgroundColor.setFill()
+            box.fill()
+        }
+        if let cg = rep.cgImage { canvas.cgContext.draw(cg, in: box) }
         NSGraphicsContext.restoreGraphicsState()
-        guard let data=surface.representation(using:.png,properties:[:])else{throw StudioError("PNG fehlt.")}
-        try data.write(to:root.appendingPathComponent(name+".png"))
+        guard let data = surface.representation(using: .png, properties: [:]) else {
+            throw StudioError("PNG fehlt.")
+        }
+        try data.write(to: root.appendingPathComponent(name + ".png"))
     }
-    func editor(_ t:Take,mixing:Bool=false)async throws{
-        let dir=try model.journal.directory(t)
-        model.currentTake=t
-        func find(_ v:NSView)->WKWebView?{
-            if let web=v as? WKWebView, web.url?.lastPathComponent=="index.html", !web.isLoading{return web}
-            for child in v.subviews{if let w=find(child){return w}}
+    func editor(_ t: Take, mixing: Bool = false) async throws {
+        let dir = try model.journal.directory(t)
+        model.currentTake = t
+        func find(_ v: NSView) -> WKWebView? {
+            if let web = v as? WKWebView, web.url?.lastPathComponent == "index.html", !web.isLoading { return web }
+            for child in v.subviews { if let w = find(child) { return w } }
             return nil
         }
-        var editor:WKWebView?
-        try await wait("Editor"){
-            for w in NSApp.windows{
-                if let v=w.contentView,let web=find(v){editor=web;return true}
+        var editor: WKWebView?
+        try await wait("Editor") {
+            for w in NSApp.windows {
+                if let v = w.contentView, let web = find(v) {
+                    editor = web
+                    return true
+                }
             }
             return false
         }
-        guard let editor else{throw StudioError("Keine Verbindung zum Schnittfenster.")}
-        try await screenshot(mixing ? "mischung":"schnitt",sheet:true)
-        func cuts()->[URL]{((try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil)) ?? []).filter{$0.lastPathComponent.hasPrefix(mixing ? "Mischung · ":"Schnitt · ")}}
-        _=try await editor.evaluateJavaScript("window.webkit.messageHandlers.edit.postMessage({session:'falsch',action:'export',start:0,end:0.2}); true")
-        try await Task.sleep(for:.milliseconds(100))
-        try checkStudio(cuts().isEmpty,"Unbekannter Auftrag wurde akzeptiert.")
-        let accepted=try await editor.evaluateJavaScript("""
-          (()=>{const a=document.querySelector('#start'), b=document.querySelector('#end');
-          a.value='0.1';b.value='0.4';a.dispatchEvent(new Event('input'));
-          const cut=document.querySelector('#cut');if(cut.disabled)return false;cut.click();return true})()
-          """)
-        try checkStudio(accepted as? Bool==true,"Export deaktiviert.")
-        try await wait("Schnittdatei"){cuts().count==1}
-        let pcm=try AVAudioFile(forReading:cuts()[0])
-        try checkStudio(pcm.length==14_400,"Schnitt hat nicht genau 14.400 Samples.")
-        model.currentTake=nil
+        guard let editor else { throw StudioError("Keine Verbindung zum Schnittfenster.") }
+        try await screenshot(mixing ? "mischung" : "schnitt", sheet: true)
+        func cuts() -> [URL] {
+            ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter
+            { $0.lastPathComponent.hasPrefix(mixing ? "Mischung · " : "Schnitt · ") }
+        }
+        _ = try await editor.evaluateJavaScript(
+            "window.webkit.messageHandlers.edit.postMessage({session:'falsch',action:'export',start:0,end:0.2}); true"
+        )
+        try await Task.sleep(for: .milliseconds(100))
+        try checkStudio(cuts().isEmpty, "Unbekannter Auftrag wurde akzeptiert.")
+        let accepted = try await editor.evaluateJavaScript(
+            """
+            (()=>{const a=document.querySelector('#start'), b=document.querySelector('#end');
+            a.value='0.1';b.value='0.4';a.dispatchEvent(new Event('input'));
+            const cut=document.querySelector('#cut');if(cut.disabled)return false;cut.click();return true})()
+            """)
+        try checkStudio(accepted as? Bool == true, "Export deaktiviert.")
+        try await wait("Schnittdatei") { cuts().count == 1 }
+        let pcm = try AVAudioFile(forReading: cuts()[0])
+        try checkStudio(pcm.length == 14_400, "Schnitt hat nicht genau 14.400 Samples.")
+        model.currentTake = nil
     }
-    func script(_ op:String)async throws->String{
+    func script(_ op: String) async throws -> String {
         // Never address another application or request Automation privileges.
-        try await Task.detached{
-            let command=NSAppleEventDescriptor(eventClass:0x41755374,eventID:0x446F4974,
-                targetDescriptor:NSAppleEventDescriptor(processIdentifier:getpid()),returnID:AEReturnID(kAutoGenerateReturnID),transactionID:AETransactionID(kAnyTransactionID))
-            command.setParam(NSAppleEventDescriptor(string:op),forKeyword:keyDirectObject)
-            let reply=try command.sendEvent(options:[.waitForReply,.neverInteract],timeout:4)
-            guard let text=reply.paramDescriptor(forKeyword:keyDirectObject)?.stringValue else{
-                throw StudioError(reply.paramDescriptor(forKeyword:keyErrorString)?.stringValue ?? "Keine AppleScript-Antwort.")
+        try await Task.detached {
+            let command = NSAppleEventDescriptor(
+                eventClass: 0x4175_5374, eventID: 0x446F_4974,
+                targetDescriptor: NSAppleEventDescriptor(processIdentifier: getpid()),
+                returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+            command.setParam(NSAppleEventDescriptor(string: op), forKeyword: keyDirectObject)
+            let reply = try command.sendEvent(options: [.waitForReply, .neverInteract], timeout: 4)
+            guard let text = reply.paramDescriptor(forKeyword: keyDirectObject)?.stringValue else {
+                throw StudioError(
+                    reply.paramDescriptor(forKeyword: keyErrorString)?.stringValue ?? "Keine AppleScript-Antwort.")
             }
             return text
         }.value
     }
-    func run()async{
-        do{
-            try await wait("Start"){NSApp.windows.contains(where:{$0.isVisible && $0.canBecomeMain})}
-            if CommandLine.arguments.contains("--studio-call-test") || CommandLine.arguments.contains("--studio-pair-test") {
-                if CommandLine.arguments.contains("--studio-pair-test"){try await pairedStudios()}else{try await conference()}
+    func run() async {
+        do {
+            try await wait("Start") { NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) }
+            if CommandLine.arguments.contains("--studio-call-test")
+                || CommandLine.arguments.contains("--studio-pair-test")
+            {
+                if CommandLine.arguments.contains("--studio-pair-test") {
+                    try await pairedStudios()
+                } else {
+                    try await conference()
+                }
                 try write("success")
                 // Deliver Quit like an AppKit menu event, outside this Swift
                 // task, so terminateLater can wait for an outstanding export.
-                NSApp.perform(#selector(NSApplication.terminate(_:)),with:nil,afterDelay:0)
+                NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
                 return
             }
-            try await Task.sleep(for:.milliseconds(720))
+            try await Task.sleep(for: .milliseconds(720))
             try await screenshot("start")
-            let withEditor=Studio(id:UUID().uuidString,title:"A",member:UUID().uuidString,name:"Test",role:"host",origin:"https://studio.invalid")
-            let withoutEditor=Studio(id:UUID().uuidString,title:"B",member:UUID().uuidString,name:"Test",role:"host",origin:"https://studio.invalid")
-            model.rememberTools(["editor","unbekannt"],studioID:withEditor.id)
-            try checkStudio(model.flags==["editor"] && !model.mayEdit(withoutEditor),"Unbekannte oder fremde Freigabe wurde übernommen.")
-            model.rememberTools([],studioID:withoutEditor.id)
-            try checkStudio(model.mayEdit(withEditor) && !model.mayEdit(withoutEditor),"Freigaben verschiedener Studios vermischt.")
-            let flags=try Journal(root).read("studioTools",as:[String:Set<String>].self)
-            try checkStudio(flags?[withEditor.id]==["editor"] && flags?[withoutEditor.id]==[],"Freigaben nicht wiederhergestellt.")
-            model.flags=StudioModel.offlineTools
-            guard let win=NSApp.windows.first(where:{$0.isVisible && $0.canBecomeMain})else{throw StudioError("Fenster fehlt.")}
-            let original=win.frame
-            win.appearance=NSAppearance(named:.aqua)
-            win.setContentSize(NSSize(width:1030,height:706))
+            let withEditor = Studio(
+                id: UUID().uuidString, title: "A", member: UUID().uuidString, name: "Test", role: "host",
+                origin: "https://studio.invalid")
+            let withoutEditor = Studio(
+                id: UUID().uuidString, title: "B", member: UUID().uuidString, name: "Test", role: "host",
+                origin: "https://studio.invalid")
+            model.rememberTools(["editor", "unbekannt"], studioID: withEditor.id)
+            try checkStudio(
+                model.flags == ["editor"] && !model.mayEdit(withoutEditor),
+                "Unbekannte oder fremde Freigabe wurde übernommen.")
+            model.rememberTools([], studioID: withoutEditor.id)
+            try checkStudio(
+                model.mayEdit(withEditor) && !model.mayEdit(withoutEditor),
+                "Freigaben verschiedener Studios vermischt.")
+            let flags = try Journal(root).read("studioTools", as: [String: Set<String>].self)
+            try checkStudio(
+                flags?[withEditor.id] == ["editor"] && flags?[withoutEditor.id] == [],
+                "Freigaben nicht wiederhergestellt.")
+            model.flags = StudioModel.offlineTools
+            guard let win = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else {
+                throw StudioError("Fenster fehlt.")
+            }
+            let original = win.frame
+            win.appearance = NSAppearance(named: .aqua)
+            win.setContentSize(NSSize(width: 1030, height: 706))
             try await screenshot("klein")
-            win.setFrame(original,display:true)
-            win.appearance=NSAppearance(named:.darkAqua)
-            let link=URL(string:"aufnahmestudio://studio/join?origin=http%3A%2F%2F127.0.0.1%3A8787#invite="+UUID().uuidString.lowercased()+"."+String(repeating:"z",count:43))!
+            win.setFrame(original, display: true)
+            win.appearance = NSAppearance(named: .darkAqua)
+            let link = URL(
+                string: "aufnahmestudio://studio/join?origin=http%3A%2F%2F127.0.0.1%3A8787#invite="
+                    + UUID().uuidString.lowercased() + "." + String(repeating: "z", count: 43))!
             model.receiveInvite(link)
-            try checkStudio(!model.preview && !model.accepted && model.incoming != nil && model.mode == .join,"Einladung darf nur vorausfüllen.")
-            model.mode = .solo;model.invitationText=""
-            model.displayName="Studio Mainz"
-            model.projectTitle="Stadtgespräche"
-            model.episodeTitle="Wege ins Grüne"
-            model.preset.branding="PERSPEKTIVE"
-            model.preset.monitor=true
-            model.preset.layout="Fokus"
+            try checkStudio(
+                !model.preview && !model.accepted && model.incoming != nil && model.mode == .join,
+                "Einladung darf nur vorausfüllen.")
+            model.mode = .solo
+            model.invitationText = ""
+            model.displayName = "Studio Mainz"
+            model.projectTitle = "Stadtgespräche"
+            model.episodeTitle = "Wege ins Grüne"
+            model.preset.branding = "PERSPEKTIVE"
+            model.preset.monitor = true
+            model.preset.layout = "Fokus"
             try model.savePreset("Gespräch")
-            let restored=try Journal(root).read("presets",as:[String:Preset].self)
-            try checkStudio(restored?["Gespräch"]?.monitor==false && restored?["Gespräch"]?.layout=="Fokus" && restored?["Gespräch"]?.branding=="PERSPEKTIVE","Gespeicherte Vorlage fehlerhaft.")
+            let restored = try Journal(root).read("presets", as: [String: Preset].self)
+            try checkStudio(
+                restored?["Gespräch"]?.monitor == false && restored?["Gespräch"]?.layout == "Fokus"
+                    && restored?["Gespräch"]?.branding == "PERSPEKTIVE", "Gespeicherte Vorlage fehlerhaft.")
             try model.removePreset("Gespräch")
-            try checkStudio(try Journal(root).read("presets",as:[String:Preset].self)?.isEmpty==true,"Vorlage wurde nicht entfernt.")
-            model.preset.monitor=false
-            model.preset.resolution="720p"
-            model.prompt.script="Willkommen bei Stadtgespräche.\n\nHeute geht es um die Frage, wie grün eine Stadt sein kann.\n\nWas verändert sich, wenn aus Asphalt ein Garten wird?"
-            model.prompt.title=model.episodeTitle
+            try checkStudio(
+                try Journal(root).read("presets", as: [String: Preset].self)?.isEmpty == true,
+                "Vorlage wurde nicht entfernt.")
+            model.preset.monitor = false
+            model.preset.resolution = "720p"
+            model.prompt.script =
+                "Willkommen bei Stadtgespräche.\n\nHeute geht es um die Frage, wie grün eine Stadt sein kann.\n\nWas verändert sich, wenn aus Asphalt ein Garten wird?"
+            model.prompt.title = model.episodeTitle
             try await model.previewNow()
-            model.accepted=true
+            model.accepted = true
             try await model.open()
-            try checkStudio(try await script("status")=="idle audible open","AppleScript-Status stimmt nicht.")
+            try checkStudio(try await script("status") == "idle audible open", "AppleScript-Status stimmt nicht.")
             try write("locked")
             try await flag("release")
-            model.allowControl=true
-            try checkStudio(try await script("mute")=="idle muted open","AppleScript-Mikrofon stimmt nicht.")
-            try checkStudio(try await script("unmute")=="idle audible open","AppleScript-Mikrofon bleibt stumm.")
+            model.allowControl = true
+            try checkStudio(try await script("mute") == "idle muted open", "AppleScript-Mikrofon stimmt nicht.")
+            try checkStudio(try await script("unmute") == "idle audible open", "AppleScript-Mikrofon bleibt stumm.")
             print("AppleEvent AuStDoIt · Status, Mikrofon aus und Mikrofon an bestätigt")
             try write("ready")
-            try await wait("CLI-Start"){model.isRecording}
-            let first=model.recordID!
-            model.promptActive=true
+            try await wait("CLI-Start") { model.isRecording }
+            let first = model.recordID!
+            model.promptActive = true
             try await screenshot("aufnahme")
-            model.recordingScreen=true
-            for i in 0..<5{try model.engine.testScreen(i);try await Task.sleep(for:.milliseconds(50))}
+            model.recordingScreen = true
+            for i in 0..<5 {
+                try model.engine.testScreen(i)
+                try await Task.sleep(for: .milliseconds(50))
+            }
             await model.stopSharing()
-            try await Task.sleep(for:.milliseconds(100))
-            model.recordingScreen=true
-            for i in 10..<15{try model.engine.testScreen(i);try await Task.sleep(for:.milliseconds(50))}
+            try await Task.sleep(for: .milliseconds(100))
+            model.recordingScreen = true
+            for i in 10..<15 {
+                try model.engine.testScreen(i)
+                try await Task.sleep(for: .milliseconds(50))
+            }
             await model.stopSharing()
-            model.promptActive=false
+            model.promptActive = false
             try write("shares")
-            try await wait("CLI-Stopp"){!model.isRecording && !model.finishing && model.albums[first]?.tracks.count==3}
-            let parts=try model.journal.parts(first)
-            try checkStudio(parts.filter{$0.track == .screen}.count>=2,"Zweite Bildschirmfreigabe fehlt.")
-            try checkStudio(!model.allowControl && !model.accepted,"Freigabe ist noch aktiv.")
+            try await wait("CLI-Stopp") {
+                !model.isRecording && !model.finishing && model.albums[first]?.tracks.count == 3
+            }
+            let parts = try model.journal.parts(first)
+            try checkStudio(parts.filter { $0.track == .screen }.count >= 2, "Zweite Bildschirmfreigabe fehlt.")
+            try checkStudio(!model.allowControl && !model.accepted, "Freigabe ist noch aktiv.")
             try await flag("intents")
             try await model.agree()
-            model.allowControl=true
-            let time=ticksUs()
-            _=try await ToggleStudioIntent().perform()
-            let a=(ticksUs()-time)/1000
-            try checkStudio(model.isRecording,"Start über AppIntent fehlgeschlagen.")
-            try await Task.sleep(for:.milliseconds(300))
-            let time2=ticksUs()
-            _=try await MuteStudioIntent().perform()
-            let b=(ticksUs()-time2)/1000
-            try checkStudio(model.muted,"Mikrofon nicht stumm.")
-            try await Task.sleep(for:.milliseconds(320))
-            let time3=ticksUs()
-            _=try await StopStudioIntent().perform()
-            let c=(ticksUs()-time3)/1000
-            try checkStudio(!model.isRecording,"Stopp über AppIntent fehlgeschlagen.")
-            try write("timings.json","[\(a),\(b),\(c)]")
+            model.allowControl = true
+            let time = ticksUs()
+            _ = try await ToggleStudioIntent().perform()
+            let a = (ticksUs() - time) / 1000
+            try checkStudio(model.isRecording, "Start über AppIntent fehlgeschlagen.")
+            try await Task.sleep(for: .milliseconds(300))
+            let time2 = ticksUs()
+            _ = try await MuteStudioIntent().perform()
+            let b = (ticksUs() - time2) / 1000
+            try checkStudio(model.muted, "Mikrofon nicht stumm.")
+            try await Task.sleep(for: .milliseconds(320))
+            let time3 = ticksUs()
+            _ = try await StopStudioIntent().perform()
+            let c = (ticksUs() - time3) / 1000
+            try checkStudio(!model.isRecording, "Stopp über AppIntent fehlgeschlagen.")
+            try write("timings.json", "[\(a),\(b),\(c)]")
             model.area = .library
             try await screenshot("bibliothek")
             try await editor(model.journal.take(first))
@@ -192,12 +256,12 @@ import WebKit
             try await screenshot("ablauf")
             model.area = .settings
             try await screenshot("einstellungen")
-            try checkStudio(model.lastFailure.isEmpty,model.lastFailure)
+            try checkStudio(model.lastFailure.isEmpty, model.lastFailure)
             await model.leave()
             try write("success")
-            NSApp.perform(#selector(NSApplication.terminate(_:)),with:nil,afterDelay:0)
-        }catch{
-            try? write("failure",error.localizedDescription)
+            NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
+        } catch {
+            try? write("failure", error.localizedDescription)
             FileHandle.standardError.write(Data("Harness · \(error.localizedDescription)\n".utf8))
             exit(1)
         }
@@ -207,266 +271,335 @@ import WebKit
 
 #if DEBUG
 extension StudioHarness {
-    func pairedStudios()async throws{
-        let env=ProcessInfo.processInfo.environment
-        guard let origin=env["TEST_SERVICE"],origin.hasPrefix("http://127.0.0.1:"),let role=env["TEST_PAIR"],root.lastPathComponent==role else{throw StudioError("Lokaler Vergleich fehlt.")}
-        let other=root.deletingLastPathComponent().appendingPathComponent(role=="host" ? "guest":"host")
-        func peer(_ file:String)async throws{
-            try await wait(file){FileManager.default.fileExists(atPath:other.appendingPathComponent(file).path)}
+    func pairedStudios() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let origin = env["TEST_SERVICE"], origin.hasPrefix("http://127.0.0.1:"), let role = env["TEST_PAIR"],
+            root.lastPathComponent == role
+        else { throw StudioError("Lokaler Vergleich fehlt.") }
+        let other = root.deletingLastPathComponent().appendingPathComponent(role == "host" ? "guest" : "host")
+        func peer(_ file: String) async throws {
+            try await wait(file) { FileManager.default.fileExists(atPath: other.appendingPathComponent(file).path) }
         }
-        let host=role=="host"
-        model.origin=origin
-        model.preset.resolution="720p"
-        model.preset.rate=host ? 48000:44100
-        model.displayName=host ? "Sina":"Jo"
-        model.projectTitle="Fernstudio"
-        if host{
+        let host = role == "host"
+        model.origin = origin
+        model.preset.resolution = "720p"
+        model.preset.rate = host ? 48000 : 44100
+        model.displayName = host ? "Sina" : "Jo"
+        model.projectTitle = "Fernstudio"
+        if host {
             model.mode = .host
-            try await model.verifyAccount(token:env["TEST_KEY"]!)
+            try await model.verifyAccount(token: env["TEST_KEY"]!)
             try await model.previewNow()
-            model.accepted=true
+            model.accepted = true
             try await model.open()
-            try await wait("Studio bereit"){model.canStart && !model.invitation.isEmpty}
-            try write("invite.url",model.invitation)
-            try await wait("Gast im Warteraum"){model.liveState?.people?.first{$0.admitted==0} != nil}
-            guard let guest=model.liveState?.people?.first(where:{$0.admitted==0}),let bridge=model.remote else{throw StudioError("Gast fehlt.")}
-            try await bridge.action("admit",["id":guest.id,"role":"producer"])
-        }else{
+            try await wait("Studio bereit") { model.canStart && !model.invitation.isEmpty }
+            try write("invite.url", model.invitation)
+            try await wait("Gast im Warteraum") { model.liveState?.people?.first { $0.admitted == 0 } != nil }
+            guard let guest = model.liveState?.people?.first(where: { $0.admitted == 0 }), let bridge = model.remote
+            else { throw StudioError("Gast fehlt.") }
+            try await bridge.action("admit", ["id": guest.id, "role": "producer"])
+        } else {
             try await peer("invite.url")
         }
-        var guestID=""
-        for index in 1...2{
-            if host{
-                model.episodeTitle="Folge \(index)"
-                if index==2{
+        var guestID = ""
+        for index in 1...2 {
+            if host {
+                model.episodeTitle = "Folge \(index)"
+                if index == 2 {
                     try await peer("zurück")
-                    try checkStudio(!model.canStart && !model.accepted,"Zustimmung wurde wiederverwendet.")
+                    try checkStudio(!model.canStart && !model.accepted, "Zustimmung wurde wiederverwendet.")
                     try await model.agree()
                 }
-                try await wait("Alle Stimmen bereit"){model.canStart && model.liveState?.people?.count==2}
-                let people=model.liveState?.people ?? []
-                guard let producing=people.first(where:{$0.role=="producer"})else{throw StudioError("Produktionsrolle fehlt.")}
-                if index==1{guestID=producing.id}
-                try checkStudio(guestID==producing.id,"Neuer Sitz beim Wiederbeitritt.")
-                try await wait("Rückmeldung"){model.liveState?.chat?.last?.text=="Bereit \(index)"}
+                try await wait("Alle Stimmen bereit") { model.canStart && model.liveState?.people?.count == 2 }
+                let people = model.liveState?.people ?? []
+                guard let producing = people.first(where: { $0.role == "producer" }) else {
+                    throw StudioError("Produktionsrolle fehlt.")
+                }
+                if index == 1 { guestID = producing.id }
+                try checkStudio(guestID == producing.id, "Neuer Sitz beim Wiederbeitritt.")
+                try await wait("Rückmeldung") { model.liveState?.chat?.last?.text == "Bereit \(index)" }
                 try await model.execute("start")
-            }else{
-                let link=try String(contentsOf:other.appendingPathComponent("invite.url"),encoding:.utf8)
-                guard let url=URL(string:link),url.absoluteString.hasPrefix(origin+"/#invite=")else{throw StudioError("Unpassende Adresse.")}
-                var deep=URLComponents()
-                deep.scheme=index==1 ? "aufnahmestudio":"riversidefm"
-                deep.host="studio";deep.path="/join"
-                deep.queryItems=[URLQueryItem(name:"origin",value:origin)]
-                deep.fragment=url.fragment
-                if index==2{
-                    deep.queryItems=[URLQueryItem(name:"origin",value:"https://anders.invalid")]
+            } else {
+                let link = try String(contentsOf: other.appendingPathComponent("invite.url"), encoding: .utf8)
+                guard let url = URL(string: link), url.absoluteString.hasPrefix(origin + "/#invite=") else {
+                    throw StudioError("Unpassende Adresse.")
+                }
+                var deep = URLComponents()
+                deep.scheme = index == 1 ? "aufnahmestudio" : "riversidefm"
+                deep.host = "studio"
+                deep.path = "/join"
+                deep.queryItems = [URLQueryItem(name: "origin", value: origin)]
+                deep.fragment = url.fragment
+                if index == 2 {
+                    deep.queryItems = [URLQueryItem(name: "origin", value: "https://anders.invalid")]
                     model.receiveInvite(deep.url!)
-                    try checkStudio(!model.newStudioValid && model.invitationProblem != nil,"Ein anderer Dienst erhielt den gespeicherten Sitz.")
-                    deep.queryItems=[URLQueryItem(name:"origin",value:origin)]
+                    try checkStudio(
+                        !model.newStudioValid && model.invitationProblem != nil,
+                        "Ein anderer Dienst erhielt den gespeicherten Sitz.")
+                    deep.queryItems = [URLQueryItem(name: "origin", value: origin)]
                 }
                 model.receiveInvite(deep.url!)
-                try checkStudio(!model.preview && !model.accepted && model.mode == .join,"Ungefragte Aufnahme.")
+                try checkStudio(!model.preview && !model.accepted && model.mode == .join, "Ungefragte Aufnahme.")
                 try await model.previewNow()
-                model.accepted=true
+                model.accepted = true
                 try await model.open()
-                try await wait("Als Produktion zugelassen"){model.ready && model.participant?.role=="producer" && model.participant?.consent==1}
-                if index==2{try write("zurück")}
+                try await wait("Als Produktion zugelassen") {
+                    model.ready && model.participant?.role == "producer" && model.participant?.consent == 1
+                }
+                if index == 2 { try write("zurück") }
                 try await model.changeBrand("Staffel \(index)")
                 try await model.send("Bereit \(index)")
             }
-            try await wait("Aufnahmestart"){model.isRecording}
-            try checkStudio(model.brand=="Staffel \(index)" && model.liveState?.active?.title=="Folge \(index)","Marke oder Folgentitel falsch.")
-            let id=model.recordID!
-            if !host{
-                try await Task.sleep(for:.milliseconds(2200))
+            try await wait("Aufnahmestart") { model.isRecording }
+            try checkStudio(
+                model.brand == "Staffel \(index)" && model.liveState?.active?.title == "Folge \(index)",
+                "Marke oder Folgentitel falsch.")
+            let id = model.recordID!
+            if !host {
+                try await Task.sleep(for: .milliseconds(2200))
                 try await model.execute("stop")
             }
-            try await wait("Abschluss beider Stimmen"){
-                !model.isRecording && !model.finishing && model.albums[id]?.tracks.count==(host ? 4:2) && (host ? model.completed.contains(id):model.takes.first(where:{$0.id==id})?.acked==true)
+            try await wait("Abschluss beider Stimmen") {
+                !model.isRecording && !model.finishing && model.albums[id]?.tracks.count == (host ? 4 : 2)
+                    && (host
+                        ? model.completed.contains(id) : model.takes.first(where: { $0.id == id })?.acked == true)
             }
-            try checkStudio(!model.accepted && model.rooms.count==1 && model.takes.count==index,"Projekt oder Zustimmung falsch.")
-            if !host{await model.leave()}
-            print(role,"Folge",index,"abgeschlossen.")
+            try checkStudio(
+                !model.accepted && model.rooms.count == 1 && model.takes.count == index,
+                "Projekt oder Zustimmung falsch.")
+            if !host { await model.leave() }
+            print(role, "Folge", index, "abgeschlossen.")
         }
-        if host{
+        if host {
             try await peer("left")
-            guard let connection=model.remote else{throw StudioError("Anruf beendet.")}
-            try await connection.action("remove",["id":guestID])
+            guard let connection = model.remote else { throw StudioError("Anruf beendet.") }
+            try await connection.action("remove", ["id": guestID])
             try await model.regenerate()
-            try await wait("Gast entfernt"){model.liveState?.people?.count==1}
-            try write("renewed.url",model.invitation)
-            try await wait("Neuer Gast ohne alte Rechte"){model.liveState?.people?.contains{$0.admitted==0 && $0.online==true}==true}
-            guard let waiting=model.liveState?.people?.first(where:{$0.admitted==0})else{throw StudioError("Kein Warteraum.")}
-            try checkStudio(waiting.id != guestID && waiting.role=="guest" && waiting.consent==0,"Alte Berechtigung blieb bestehen.")
+            try await wait("Gast entfernt") { model.liveState?.people?.count == 1 }
+            try write("renewed.url", model.invitation)
+            try await wait("Neuer Gast ohne alte Rechte") {
+                model.liveState?.people?.contains { $0.admitted == 0 && $0.online == true } == true
+            }
+            guard let waiting = model.liveState?.people?.first(where: { $0.admitted == 0 }) else {
+                throw StudioError("Kein Warteraum.")
+            }
+            try checkStudio(
+                waiting.id != guestID && waiting.role == "guest" && waiting.consent == 0,
+                "Alte Berechtigung blieb bestehen.")
             try await peer("waiting")
-            try await connection.action("admit",["id":waiting.id,"role":"guest"])
+            try await connection.action("admit", ["id": waiting.id, "role": "guest"])
             try await peer("admitted")
-            let original=URL(string:model.invitation)!
+            let original = URL(string: model.invitation)!
             await model.leave()
             model.receiveInvite(original)
-            try checkStudio(!model.newStudioValid && model.invitationProblem != nil && !model.preview,"Eigene Einladung ließ einen zweiten Platz zu.")
-        }else{
+            try checkStudio(
+                !model.newStudioValid && model.invitationProblem != nil && !model.preview,
+                "Eigene Einladung ließ einen zweiten Platz zu.")
+        } else {
             try write("left")
             try await peer("renewed.url")
-            let prior=model.rooms[0]
-            func again(_ file:String)async throws{
-                let link=try String(contentsOf:other.appendingPathComponent(file),encoding:.utf8)
-                model.receiveInvite(URL(string:link)!)
-                if !model.preview{try await model.previewNow()}
-                model.accepted=true
+            let prior = model.rooms[0]
+            func again(_ file: String) async throws {
+                let link = try String(contentsOf: other.appendingPathComponent(file), encoding: .utf8)
+                model.receiveInvite(URL(string: link)!)
+                if !model.preview { try await model.previewNow() }
+                model.accepted = true
                 try await model.open()
             }
-            do{
+            do {
                 try await again("invite.url")
                 throw StudioError("Die alte Einladung hat einen entzogenen Zugang wieder geöffnet.")
-            }catch let e as HTTPFailure where e.code==403{}
-            try checkStudio(!model.sessionOpen && model.rooms==[prior],"Alte Einladung hat das lokale Projekt verändert.")
+            } catch let e as HTTPFailure where e.code == 403 {}
+            try checkStudio(
+                !model.sessionOpen && model.rooms == [prior], "Alte Einladung hat das lokale Projekt verändert.")
             try await again("renewed.url")
-            try await wait("Erneut im Warteraum"){model.liveState?.waiting==true}
-            try checkStudio(!model.ready && model.liveState?.chat==nil && model.participant==nil,"Zu früh im Gespräch.")
+            try await wait("Erneut im Warteraum") { model.liveState?.waiting == true }
+            try checkStudio(
+                !model.ready && model.liveState?.chat == nil && model.participant == nil, "Zu früh im Gespräch.")
             try write("waiting")
-            try await wait("Neue Zulassung als Gast"){model.ready && model.participant?.role=="guest" && model.participant?.consent==1}
-            try checkStudio(model.rooms.count==1 && model.rooms[0].member != prior.member && model.rooms[0].directory==prior.directory && model.takes.count==2 && !model.canBrand,"Gastzugang oder lokale Aufnahmen nach der Neueinladung falsch.")
+            try await wait("Neue Zulassung als Gast") {
+                model.ready && model.participant?.role == "guest" && model.participant?.consent == 1
+            }
+            try checkStudio(
+                model.rooms.count == 1 && model.rooms[0].member != prior.member
+                    && model.rooms[0].directory == prior.directory && model.takes.count == 2 && !model.canBrand,
+                "Gastzugang oder lokale Aufnahmen nach der Neueinladung falsch.")
             try write("admitted")
             await model.leave()
         }
     }
-    func conference() async throws{
-        let env=ProcessInfo.processInfo.environment
-        guard let origin=env["TEST_SERVICE"],origin.hasPrefix("http://127.0.0.1:"),let key=env["TEST_KEY"] else{throw StudioError("Lokaler Testdienst fehlt.")}
-        if let prior=env["TEST_RESTORE_KEY"] {
+    func conference() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let origin = env["TEST_SERVICE"], origin.hasPrefix("http://127.0.0.1:"), let key = env["TEST_KEY"]
+        else { throw StudioError("Lokaler Testdienst fehlt.") }
+        if let prior = env["TEST_RESTORE_KEY"] {
             // In Debug the integration runner supplies the synthetic room key
             // over an ephemeral pipe instead of touching the user's keychain.
-            guard let room=try model.journal.rooms().first,room.origin==origin,let t=try model.journal.takes().first else{throw StudioError("Kein Testprojekt zum Wiederherstellen.")}
-            try checkStudio(t.interrupted && !model.preview && !model.isRecording,"Keine sichere Wiederherstellung.")
-            model.tokens[room.id]=prior
-            try await wait("Teilaufnahme empfangen"){
-                model.verifiedPartial.contains(t.id) && model.albums[t.id]?.tracks.count==(CommandLine.arguments.contains("--studio-early-test") ? 2:5)
+            guard let room = try model.journal.rooms().first, room.origin == origin,
+                let t = try model.journal.takes().first
+            else { throw StudioError("Kein Testprojekt zum Wiederherstellen.") }
+            try checkStudio(
+                t.interrupted && !model.preview && !model.isRecording, "Keine sichere Wiederherstellung.")
+            model.tokens[room.id] = prior
+            try await wait("Teilaufnahme empfangen") {
+                model.verifiedPartial.contains(t.id)
+                    && model.albums[t.id]?.tracks.count
+                        == (CommandLine.arguments.contains("--studio-early-test") ? 2 : 5)
             }
-            let settled=try model.journal.take(t.id)
-            try checkStudio(settled.acked && settled.pending==0 && !model.completed.contains(settled.id),"Teilaufnahme als vollständig gemeldet.")
-            try checkStudio(!model.preview && !model.isRecording && !model.sessionOpen,"Mikrofon nach Neustart aktiv.")
+            let settled = try model.journal.take(t.id)
+            try checkStudio(
+                settled.acked && settled.pending == 0 && !model.completed.contains(settled.id),
+                "Teilaufnahme als vollständig gemeldet.")
+            try checkStudio(
+                !model.preview && !model.isRecording && !model.sessionOpen, "Mikrofon nach Neustart aktiv.")
             return
         }
-        model.origin=origin
-        try await model.verifyAccount(token:key)
+        model.origin = origin
+        try await model.verifyAccount(token: key)
         model.mode = .host
-        model.displayName="Studio"
-        model.projectTitle="Gespräch"
-        model.episodeTitle="Zwei Perspektiven"
-        model.preset.resolution="720p"
-        model.prompt.script="Nur beim Host sichtbares Manuskript."
+        model.displayName = "Studio"
+        model.projectTitle = "Gespräch"
+        model.episodeTitle = "Zwei Perspektiven"
+        model.preset.resolution = "720p"
+        model.prompt.script = "Nur beim Host sichtbares Manuskript."
         try await model.previewNow()
-        model.accepted=true
+        model.accepted = true
         try await model.open()
-        try await wait("Am Dienst anmelden"){model.canStart && !model.invitation.isEmpty}
-        if CommandLine.arguments.contains("--studio-crash-test"),let studio=model.currentStudio{
-            let pipe=FileHandle(fileDescriptor:3,closeOnDealloc:false)
-            try pipe.write(contentsOf:Data(model.roomKey(studio).utf8))
+        try await wait("Am Dienst anmelden") { model.canStart && !model.invitation.isEmpty }
+        if CommandLine.arguments.contains("--studio-crash-test"), let studio = model.currentStudio {
+            let pipe = FileHandle(fileDescriptor: 3, closeOnDealloc: false)
+            try pipe.write(contentsOf: Data(model.roomKey(studio).utf8))
         }
-        try write("invite.url",model.invitation)
-        try await wait("Warteraum"){model.liveState?.people?.first(where:{$0.admitted==0}) != nil}
-        guard let guest=model.liveState?.people?.first(where:{$0.admitted==0}),let bridge=model.remote else{throw StudioError("Gast fehlt.")}
-        try await bridge.action("admit",["id":guest.id,"role":"guest"])
-        try await wait("Zustimmung"){model.canStart && model.liveState?.people?.count==2}
-        func verifyMedia(_ tracks:[String])async throws{
-            for pass in 0..<120{
-                if pass%25==15 {
-                    let result=try await bridge.web.evaluateJavaScript("(()=>{const b=document.getElementById('listen'); if(b.hidden)return false;b.click();return true})()")
-                    print("Wiedergabe mit Bedienelement angefordert",result as? Bool ?? false)
+        try write("invite.url", model.invitation)
+        try await wait("Warteraum") { model.liveState?.people?.first(where: { $0.admitted == 0 }) != nil }
+        guard let guest = model.liveState?.people?.first(where: { $0.admitted == 0 }), let bridge = model.remote
+        else { throw StudioError("Gast fehlt.") }
+        try await bridge.action("admit", ["id": guest.id, "role": "guest"])
+        try await wait("Zustimmung") { model.canStart && model.liveState?.people?.count == 2 }
+        func verifyMedia(_ tracks: [String]) async throws {
+            for pass in 0..<120 {
+                if pass % 25 == 15 {
+                    let result = try await bridge.web.evaluateJavaScript(
+                        "(()=>{const b=document.getElementById('listen'); if(b.hidden)return false;b.click();return true})()"
+                    )
+                    print("Wiedergabe mit Bedienelement angefordert", result as? Bool ?? false)
                 }
-                let times=try await bridge.web.evaluateJavaScript("Object.fromEntries([...document.querySelectorAll('#grid audio,#grid video')].filter(el=>el.readyState>1&&(el.tagName==='AUDIO'||el.videoWidth>0)).map(e=>[e.dataset.track,e.currentTime]))") as? [String:Double] ?? [:]
-                if tracks.allSatisfy({(times[$0] ?? 0)>0.1}) {return}
-                try await Task.sleep(for:.milliseconds(100))
+                let times =
+                    try await bridge.web.evaluateJavaScript(
+                        "Object.fromEntries([...document.querySelectorAll('#grid audio,#grid video')].filter(el=>el.readyState>1&&(el.tagName==='AUDIO'||el.videoWidth>0)).map(e=>[e.dataset.track,e.currentTime]))"
+                    ) as? [String: Double] ?? [:]
+                if tracks.allSatisfy({ (times[$0] ?? 0) > 0.1 }) { return }
+                try await Task.sleep(for: .milliseconds(100))
             }
-            let media=try await bridge.web.evaluateJavaScript("JSON.stringify([document.visibilityState,document.getElementById('listen').hidden,...[...document.querySelectorAll('#grid audio,#grid video')].map(e=>[e.dataset.track,e.readyState,e.currentTime,e.paused,e.srcObject?.getTracks()[0]?.muted])])") as? String ?? "?"
-            throw StudioError("Kein Empfang im Mac-Fenster · "+tracks.joined(separator:", ")+" · "+model.status+" · "+model.lastFailure+" · "+media+" · "+String(describing:bridge.web.frame))
+            let media =
+                try await bridge.web.evaluateJavaScript(
+                    "JSON.stringify([document.visibilityState,document.getElementById('listen').hidden,...[...document.querySelectorAll('#grid audio,#grid video')].map(e=>[e.dataset.track,e.readyState,e.currentTime,e.paused,e.srcObject?.getTracks()[0]?.muted])])"
+                ) as? String ?? "?"
+            throw StudioError(
+                "Kein Empfang im Mac-Fenster · " + tracks.joined(separator: ", ") + " · " + model.status + " · "
+                    + model.lastFailure + " · " + media + " · " + String(describing: bridge.web.frame))
         }
-        try await verifyMedia(["audio","video"])
+        try await verifyMedia(["audio", "video"])
         try await model.execute("start")
-        guard let id=model.recordID else{throw StudioError("Keine laufende Aufnahme.")}
-        if CommandLine.arguments.contains("--studio-early-test"){
+        guard let id = model.recordID else { throw StudioError("Keine laufende Aufnahme.") }
+        if CommandLine.arguments.contains("--studio-early-test") {
             try write("early")
             try await flag("finish")
             throw StudioError("Die sehr frühe Unterbrechung wurde nicht ausgeführt.")
         }
         try await model.changeBrand("Klangbild")
-        try checkStudio(model.brand=="Klangbild","Aktuelle Marke fehlt.")
+        try checkStudio(model.brand == "Klangbild", "Aktuelle Marke fehlt.")
         try await model.send("Start aus dem Mac-Studio")
-        try await wait("Chat"){model.liveState?.chat?.contains(where:{$0.text=="Hallo aus dem Browser"})==true}
-        model.preset.layout="Fokus"
-        model.promptActive=true
-        try await verifyMedia(["audio","video","screen"])
-        let pixels=try await bridge.web.evaluateJavaScript("""
-        (()=>{
-          const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
-          frame.width=32;frame.height=18;
-          for(const [kind,color] of [['video',[22,129,68]],['screen',[48,85,124]]]){
-            const el=document.querySelector('video[data-track="'+kind+'"]')
-            const rect=el.getBoundingClientRect()
-            if(!el||rect.width<80||rect.height<60)return false
-            ctx.drawImage(el,0,0,frame.width,frame.height)
-            const p=ctx.getImageData(3,1,1,1).data
-            if(!color.every((v,i)=>Math.abs(p[i]-v)<18))return false
-          }
-          return true
-        })()
-        """)
-        try checkStudio(pixels as? Bool==true,"Kamera- oder Bildschirmbild hat die falsche Testfarbe.")
-        try checkStudio(model.lastFailure.isEmpty,model.lastFailure)
-        let focus=try await bridge.web.evaluateJavaScript("document.getElementById('grid').classList.contains('spotlight')")
-        try checkStudio(focus as? Bool==true,"Fokusansicht nicht aktiv.")
-        model.promptActive=false
-        model.preset.layout="Raster"
+        try await wait("Chat") {
+            model.liveState?.chat?.contains(where: { $0.text == "Hallo aus dem Browser" }) == true
+        }
+        model.preset.layout = "Fokus"
+        model.promptActive = true
+        try await verifyMedia(["audio", "video", "screen"])
+        let pixels = try await bridge.web.evaluateJavaScript(
+            """
+            (()=>{
+              const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
+              frame.width=32;frame.height=18;
+              for(const [kind,color] of [['video',[22,129,68]],['screen',[48,85,124]]]){
+                const el=document.querySelector('video[data-track="'+kind+'"]')
+                const rect=el.getBoundingClientRect()
+                if(!el||rect.width<80||rect.height<60)return false
+                ctx.drawImage(el,0,0,frame.width,frame.height)
+                const p=ctx.getImageData(3,1,1,1).data
+                if(!color.every((v,i)=>Math.abs(p[i]-v)<18))return false
+              }
+              return true
+            })()
+            """)
+        try checkStudio(pixels as? Bool == true, "Kamera- oder Bildschirmbild hat die falsche Testfarbe.")
+        try checkStudio(model.lastFailure.isEmpty, model.lastFailure)
+        let focus = try await bridge.web.evaluateJavaScript(
+            "document.getElementById('grid').classList.contains('spotlight')")
+        try checkStudio(focus as? Bool == true, "Fokusansicht nicht aktiv.")
+        model.promptActive = false
+        model.preset.layout = "Raster"
         try await screenshot("gespraech")
-        let grid=try await bridge.web.evaluateJavaScript("!document.getElementById('grid').classList.contains('spotlight')")
-        try checkStudio(grid as? Bool==true,"Raster nicht aktiv.")
+        let grid = try await bridge.web.evaluateJavaScript(
+            "!document.getElementById('grid').classList.contains('spotlight')")
+        try checkStudio(grid as? Bool == true, "Raster nicht aktiv.")
         try write("broadcast")
         for _ in 0..<1300 {
-            if FileManager.default.fileExists(atPath:root.appendingPathComponent("finish").path){break}
-            try checkStudio(model.recordID==id,"Die Aufnahme wurde unerwartet unterbrochen. "+model.lastFailure)
-            try await Task.sleep(for:.milliseconds(100))
+            if FileManager.default.fileExists(atPath: root.appendingPathComponent("finish").path) { break }
+            try checkStudio(
+                model.recordID == id, "Die Aufnahme wurde unerwartet unterbrochen. " + model.lastFailure)
+            try await Task.sleep(for: .milliseconds(100))
         }
         try await flag("finish")
-        try await wait("Wiederverbinden"){model.ready && model.recordID==id}
-        try await verifyMedia(["audio","video"])
+        try await wait("Wiederverbinden") { model.ready && model.recordID == id }
+        try await verifyMedia(["audio", "video"])
         try await model.execute("stop")
-        for _ in 0..<600{
-            if model.completed.contains(id),model.albums[id]?.tracks.count==5{break}
-            try await Task.sleep(for:.milliseconds(100))
+        for _ in 0..<600 {
+            if model.completed.contains(id), model.albums[id]?.tracks.count == 5 { break }
+            try await Task.sleep(for: .milliseconds(100))
         }
-        guard let album=model.albums[id],album.tracks.count==5,model.completed.contains(id) else{
-            throw StudioError("Unvollständige Übertragung. "+model.transportMessage+" · "+model.status+" · "+model.lastFailure)
+        guard let album = model.albums[id], album.tracks.count == 5, model.completed.contains(id) else {
+            throw StudioError(
+                "Unvollständige Übertragung. " + model.transportMessage + " · " + model.status + " · "
+                    + model.lastFailure)
         }
-        let take=try model.journal.take(id)
-        try checkStudio(take.acked && take.pending==0 && !take.interrupted && album.note.isEmpty,"Quittung fehlt.")
-        let dir=try model.journal.directory(take)
-        var info=[[String:String]]()
+        let take = try model.journal.take(id)
+        try checkStudio(
+            take.acked && take.pending == 0 && !take.interrupted && album.note.isEmpty, "Quittung fehlt.")
+        let dir = try model.journal.directory(take)
+        var info = [[String: String]]()
         for track in album.tracks {
-            let path=dir.appendingPathComponent(track.file)
-            let asset=AVURLAsset(url:path)
-            let duration=try await asset.load(.duration).seconds
-            let playable=try await asset.load(.isPlayable)
-            let type:AVMediaType=track.lane == .audio ? .audio:.video
-            let actual=try await asset.loadTracks(withMediaType:type)
-            info.append(["lane":track.lane.rawValue,"source":track.member==guest.id ? "browser":"mac",
-                         "ext":path.pathExtension,"duration":String(duration),"playable":String(playable && !actual.isEmpty)])
+            let path = dir.appendingPathComponent(track.file)
+            let asset = AVURLAsset(url: path)
+            let duration = try await asset.load(.duration).seconds
+            let playable = try await asset.load(.isPlayable)
+            let type: AVMediaType = track.lane == .audio ? .audio : .video
+            let actual = try await asset.loadTracks(withMediaType: type)
+            info.append([
+                "lane": track.lane.rawValue, "source": track.member == guest.id ? "browser" : "mac",
+                "ext": path.pathExtension, "duration": String(duration),
+                "playable": String(playable && !actual.isEmpty),
+            ])
         }
-        try JSONEncoder().encode(info).write(to:root.appendingPathComponent("times.json"),options:.atomic)
-        try checkStudio(info.allSatisfy{$0["playable"]=="true"},"Eine Spur lässt sich nicht im Mac-Editor öffnen.")
+        try JSONEncoder().encode(info).write(to: root.appendingPathComponent("times.json"), options: .atomic)
+        try checkStudio(
+            info.allSatisfy { $0["playable"] == "true" }, "Eine Spur lässt sich nicht im Mac-Editor öffnen.")
         await model.leave()
         model.area = .library
-        try await editor(take,mixing:true)
-        let voices=album.tracks.filter{$0.lane == .audio}
-        let mix=try await PodcastMix.prepare(voices,folder:dir)
-        try await mix.export(from:0,until:mix.duration,volumes:[:],to:root.appendingPathComponent("Mix.wav"))
-        for picture in album.tracks.filter({$0.lane == .screen || $0.lane == .video}) {
-            let video=try await PodcastMix.prepare(voices,picture:picture,folder:dir)
-            let label=picture.lane == .screen ? "Bildschirm":picture.member==guest.id ? "Gast":"Leitung"
-            try await video.export(from:0.65,until:3.85,volumes:[:],to:root.appendingPathComponent(label+".mov"))
+        try await editor(take, mixing: true)
+        let voices = album.tracks.filter { $0.lane == .audio }
+        let mix = try await PodcastMix.prepare(voices, folder: dir)
+        try await mix.export(from: 0, until: mix.duration, volumes: [:], to: root.appendingPathComponent("Mix.wav"))
+        for picture in album.tracks.filter({ $0.lane == .screen || $0.lane == .video }) {
+            let video = try await PodcastMix.prepare(voices, picture: picture, folder: dir)
+            let label = picture.lane == .screen ? "Bildschirm" : picture.member == guest.id ? "Gast" : "Leitung"
+            try await video.export(
+                from: 0.65, until: 3.85, volumes: [:], to: root.appendingPathComponent(label + ".mov"))
         }
-        let reopened=try Journal(root)
-        try checkStudio(try reopened.read("album."+id,as:Album.self)?.tracks.count==5,"Das Projekt ließ sich nicht wieder öffnen.")
+        let reopened = try Journal(root)
+        try checkStudio(
+            try reopened.read("album." + id, as: Album.self)?.tracks.count == 5,
+            "Das Projekt ließ sich nicht wieder öffnen.")
     }
 }
 #endif
