@@ -17,6 +17,27 @@ import Foundation
         case "register":
             try journal.register(room)
             try checkStudio(try journal.takes().isEmpty, "Erwartete ein leeres Projekt.")
+        case "webAudio":
+            let clip = dir.appendingPathComponent("Vorspann.weba")
+            let parent = try drive.children(.rootContainer)[0].itemIdentifier
+            let item = try drive.add(source: clip, name: "Vorspann.weba", parent: parent)
+            try checkStudio(item.filename == "Vorspann.weba", "Name des Gastimports fehlt.")
+            guard let take = try journal.takes().first(where: { $0.title == "Vorspann.weba" }) else {
+                throw StudioError("Kein lokaler Gastimport.")
+            }
+            for _ in 0..<18 {
+                await drive.resume(room)
+                if try journal.take(take.id).acked { break }
+                try await Task.sleep(for: .milliseconds(140))
+            }
+            try checkStudio(
+                try journal.take(take.id).acked, "Der Dienst hat das Audioformat der Browsergäste nicht bestätigt.")
+            let service = try Service(room.origin, token: key)
+            let bytes = try await service.request("media/\(take.id)/\(room.member)/asset/0")
+            try checkStudio(try bytes == Data(contentsOf: clip), "Die WebA-Kopie des Dienstes ist verändert.")
+            print(
+                "PASS WebA des Browsergasts über das Finder-Projekt unverändert übertragen und wieder heruntergeladen."
+            )
         case "interrupt":
             let parent = try drive.children(.rootContainer)[0].itemIdentifier
             _ = try drive.add(source: source, name: "Fortsetzung.wav", parent: parent) { n, total in

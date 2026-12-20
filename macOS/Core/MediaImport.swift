@@ -25,7 +25,7 @@ enum MediaImport {
         let fileName = name ?? url.lastPathComponent
         let ext = (fileName as NSString).pathExtension.lowercased()
         try checkStudio(
-            formats.contains(ext) && fileName.count <= 128 && !fileName.contains("/")
+            formats.contains(ext) && fileName.count <= 128 && fileName.utf16.count <= 180 && !fileName.contains("/")
                 && fileName == StudioPaths.safe(fileName, max: 128),
             "Eine unterstützte Audio- oder Videodatei wählen.")
         try checkStudio(room.role == "host", "Nur die Leitung darf Medien importieren.")

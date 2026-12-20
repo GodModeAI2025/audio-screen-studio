@@ -82,6 +82,22 @@ try {
   assert.equal(chunks.length, 3);
   assert.deepEqual(Buffer.concat(chunks.map((x) => x.data)), readFileSync(join(dir, 'Original.wav')));
   assert.equal(readFileSync(join(dir, 'Intro.wav'), 'utf8'), 'Unabhängige Änderung');
+  execFileSync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=761:duration=1:sample_rate=48000',
+    '-c:a',
+    'libopus',
+    '-f',
+    'webm',
+    join(dir, 'Vorspann.weba'),
+  ]);
+  await run('webAudio');
+  assert.equal(db.one("SELECT count(*) n FROM chunks WHERE track='asset' AND format='weba'").n, 1);
 } finally {
   if (service) await service.close();
   rmSync(dir, { recursive: true });

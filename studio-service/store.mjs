@@ -28,7 +28,7 @@ export const formats = {
   audio: ['wav', 'weba', 'm4a'],
   video: ['mov', 'webm', 'mp4'],
   screen: ['mov', 'webm', 'mp4'],
-  asset: ['mov', 'webm', 'mp4', 'wav', 'mp3', 'm4a', 'aac', 'flac', 'aif', 'caf', 'aiff', 'm4v', 'ogg'],
+  asset: ['mov', 'webm', 'weba', 'mp4', 'wav', 'mp3', 'm4a', 'aac', 'flac', 'aif', 'caf', 'aiff', 'm4v', 'ogg'],
 };
 export class Archive {
   constructor(dir) {
