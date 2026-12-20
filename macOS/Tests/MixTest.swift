@@ -116,6 +116,33 @@ import Foundation
                 let part = try AVAudioFile(forReading: clip)
                 try checkStudio(original.length == part.length, "Komplette Einzelspur verändert.")
                 print("PASS Einzelspur \(url.pathExtension) · \(part.length) Samples.")
+                if url.pathExtension.lowercased() == "m4a" {
+                    // A fragmented browser recording used to lose an entire AAC
+                    // packet on some (but not all) decodes of the same track.
+                    let solo = try await PodcastMix.prepare([voice], folder: directory)
+                    let expected = Int(
+                        (Double(original.length) * 48000 / original.processingFormat.sampleRate).rounded())
+                    var reference: [Int16]?
+                    for pass in 0..<4 {
+                        let output = folder.appendingPathComponent("AAC-\(pass).wav")
+                        try await solo.export(from: 0, until: solo.duration, volumes: [:], to: output)
+                        let data = try Data(contentsOf: output)
+                        try checkStudio(data.count == 44 + 2 * expected, "AAC-Paket am Spurende fehlt.")
+                        let window = data.suffix(min(expected, 72000) * 2).withUnsafeBytes {
+                            Array($0.bindMemory(to: Int16.self))
+                        }
+                        if let reference {
+                            try checkStudio(
+                                zip(window, reference).allSatisfy { abs(Int($0) - Int($1)) <= 1 },
+                                "Die wiederholte Gastmischung ist zeitlich verschoben.")
+                        } else {
+                            reference = window
+                        }
+                    }
+                    print(
+                        "PASS Vier vollständige AAC-Durchläufe mit je \(expected) Samples und identischem Zeitbezug."
+                    )
+                }
             }
             let last = folder.appendingPathComponent("Schluss.wav")
             try await mixed.export(from: mixed.duration - 1.5, until: mixed.duration, volumes: [:], to: last)

@@ -29,8 +29,11 @@ struct VoiceFile: @unchecked Sendable {
 }
 
 private final class VoiceStream {
-    private let reader: AVAssetReader
-    private let output: AVAssetReaderTrackOutput
+    private let reader: AVAssetReader?
+    private let output: AVAssetReaderTrackOutput?
+    private let audioFile: AVAudioFile?
+    private let decoded: AVAudioPCMBuffer?
+    private var remaining: Int64 = 0
     private let converter: AVAudioConverter?
     private let input: AVAudioFormat
     private let target: AVAudioPCMBuffer
@@ -62,13 +65,37 @@ private final class VoiceStream {
             c.sampleRateConverterQuality = AVAudioQuality.max.rawValue
             converter = c
         }
+        // For fragmented MP4 use the same decoder that supplied the frame
+        // count in PodcastMix. An AVAssetReader track output can otherwise
+        // finish a whole AAC packet early on successive reads of one file.
+        // Read forward from the beginning so a late edit has the same priming
+        // and resampler phase as an export of the entire episode.
+        if ["m4a", "mp4", "aac"].contains(voice.source.url.pathExtension.lowercased()),
+            let file = try? AVAudioFile(
+                forReading: voice.source.url, commonFormat: .pcmFormatFloat32, interleaved: false),
+            file.length > 0, file.processingFormat.sampleRate == sourceRate,
+            (1...8).contains(file.processingFormat.channelCount),
+            let decoded = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 8192)
+        {
+            audioFile = file
+            self.decoded = decoded
+            remaining = file.length
+            cursor = voice.startFrame
+            reader = nil
+            output = nil
+            return
+        }
+        audioFile = nil
+        decoded = nil
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sourceRate,
             AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
         ]
-        reader = try AVAssetReader(asset: voice.source)
-        output = AVAssetReaderTrackOutput(track: voice.track, outputSettings: settings)
+        let reader = try AVAssetReader(asset: voice.source)
+        let output = AVAssetReaderTrackOutput(track: voice.track, outputSettings: settings)
+        self.reader = reader
+        self.output = output
         try checkStudio(reader.canAdd(output), "Die Tonspur lässt sich nicht abmischen.")
         reader.add(output)
         // Give the filter a full second of pre-roll when cutting into a voice.
@@ -86,6 +113,25 @@ private final class VoiceStream {
     }
 
     private func next(_ requested: Int) throws -> AVAudioPCMBuffer? {
+        if let file = audioFile, let decoded {
+            if remaining == 0 { return nil }
+            let n = AVAudioFrameCount(min(remaining, Int64(min(requested, Int(decoded.frameCapacity)))))
+            try file.read(into: decoded, frameCount: n)
+            guard decoded.frameLength > 0, let channels = decoded.floatChannelData,
+                let pcm = AVAudioPCMBuffer(pcmFormat: input, frameCapacity: decoded.frameLength),
+                let mono = pcm.floatChannelData?[0]
+            else { throw StudioError("Die Gastspur konnte nicht vollständig gelesen werden.") }
+            let count = Int(file.processingFormat.channelCount)
+            pcm.frameLength = decoded.frameLength
+            for i in 0..<Int(decoded.frameLength) {
+                var value: Float = 0
+                for c in 0..<count { value += channels[c][i] }
+                mono[i] = value / Float(count)
+            }
+            remaining -= Int64(decoded.frameLength)
+            return pcm
+        }
+        guard let output, let reader else { throw StudioError("Die Tonquelle fehlt.") }
         if index == samples.count {
             guard let buffer = output.copyNextSampleBuffer() else {
                 try checkStudio(
