@@ -16,7 +16,7 @@ Die App ist lokal gebaut und ad hoc signiert. Eine Freigabe mit Apple Developer 
 
 ## Stimmen mischen und schneiden
 
-1. Öffne eine Folge unter **Aufnahmen → Im Editor öffnen**. Für eine gemeinsame Tondatei wähle **Ganze Folge · Mischung** und **Nur Ton · WAV**. Die farbigen Wellenformen zeigen die Stimmen in der Reihenfolge der Pegelregler. Aufnahmen beginnen entsprechend ihrem gespeicherten Zeitversatz.
+1. Öffne eine Folge unter **Aufnahmen → Im Editor öffnen**. Für eine gemeinsame Tondatei wähle **Ganze Folge · Mischung** und **Nur Ton · WAV**. Die Farbe am Namen zeigt die passende Wellenform. Bei gleichen Anzeigenamen ergänzt das Studio eine Nummer. Aufnahmen beginnen entsprechend ihrem gespeicherten Zeitversatz.
 2. Stelle die Lautstärke für jede Person ein. Das Lautsprechersymbol schaltet eine Stimme stumm und wieder an. **Zurücksetzen** stellt alle Stimmen auf 100 %. Der Mix reserviert für jede Stimme denselben Anteil am Gesamtpegel.
 3. Wähle bei Bedarf eine Kamera oder die Bildschirmspur als Bildquelle. Für ein Bild während des gesamten Ausschnitts setze **Von** und **Bis** innerhalb des angegebenen Bildzeitraums. Mit **Ausschnitt abspielen** kannst du den Schnitt vorher anhören.
 4. **Schnitt exportieren** speichert eine neue WAV-Datei mit 48 kHz und 16 Bit in Mono oder einen MOV-Film mit dem gewählten Bild und den Stimmen. **Export teilen** übergibt das Ergebnis an die macOS-Teilen-Funktion. Die Regler gelten für das offene Schnittfenster. Exportiere deinen Mix vor dem Schließen.
@@ -28,8 +28,9 @@ Die App ist lokal gebaut und ad hoc signiert. Eine Freigabe mit Apple Developer 
 2. Öffne **Einstellungen** in der App und wähle **Lokal verbinden**, dann **Zum Studio**. Der Zugangsschlüssel wird aus deiner lokalen Dienstablage gelesen.
 3. Öffne **Mit Gästen** wie oben beschrieben. Kopiere mit **Einladung kopieren** den privaten Link. Öffne ihn für den Test in einem Browser desselben Macs. Verwende getrennte Aufnahmegeräte oder probiere nur den Ton aus. Schalte eines der Mikrofone nach dem Einlass stumm, um Rückkopplungen zu vermeiden.
 4. Der Gast startet die Vorschau, stimmt zu und klickt **Studio betreten**. Wähle in der App **Einlassen** und die passende Rolle. Die Produktion kann auch die Studiomarke ändern. Bis zu vier Personen einschließlich der Leitung können an einer Aufnahme teilnehmen.
-5. Sobald alle verbunden sind und zugestimmt haben, kann die Leitung starten. Jede teilnehmende Person kann die Aufnahme für alle beenden. Bitte vor einer weiteren Aufnahme erneut zustimmen.
-6. Lass den Gast im Studio, bis **Empfang bestätigt** erscheint. Auf dem Mac signalisiert **Alle Spuren empfangen** den vollständigen Empfang. Teile nur die gewünschten Spuren. Beende den lokalen Dienst anschließend im Terminal mit Ctrl+C.
+5. Im Browser kann jeder Gast einmal pro Folge eine Bildschirmspur starten. Die Mac-App unterstützt auch eine erneute Freigabe.
+6. Sobald alle verbunden sind und zugestimmt haben, kann die Leitung starten. Jede teilnehmende Person kann die Aufnahme für alle beenden. Bitte vor einer weiteren Aufnahme erneut zustimmen.
+7. Lass den Gast im Studio, bis **Empfang bestätigt** erscheint. Auf dem Mac signalisiert **Alle Spuren empfangen** den vollständigen Empfang. Teile nur die gewünschten Spuren. Beende den lokalen Dienst anschließend im Terminal mit Ctrl+C.
 
 **Für Gäste an anderen Orten** benötigt die Leitung einen erreichbaren [HTTPS-Studiodienst mit Medienport](https://github.com/GodModeAI2025/audio-screen-studio/tree/main/studio-service). Eine Adresse mit `127.0.0.1` ist nur auf diesem Mac erreichbar. Der separate [Audio-Podcast im Browser](https://godmodeai2025.github.io/audio-screen-studio/#podcast) verwendet einen eigenen Einladungsweg.
 
