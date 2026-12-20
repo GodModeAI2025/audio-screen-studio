@@ -150,3 +150,24 @@ CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" nod
 ```
 
 Der Test verwendet zwei temporäre Chrome-Profile, erlaubt ausdrücklich die Einrichtung des deutschen Sprachpakets und weist bekannte Wörter im heruntergeladenen Markdown der richtigen Person zu. Die Sprachdaten werden synthetisch eingespielt. Das Ergebnis belegt die Zuordnung der Testphrasen. Es liefert keine allgemeine Aussage über die Erkennungsqualität bei realen Gesprächen.
+
+## Wiederherstellung prüfen
+
+Die Läufe verwenden isolierte Testprofile und künstlich erzeugte Medien. Chromium bricht den Renderer über `Page.crash` ab. WebKit prüft das Schließen des Tabs. Es werden weder ein echtes Mikrofon noch ein persönlicher Bildschirm aufgezeichnet.
+
+```sh
+node tests/recording-crash.cjs
+node tests/recording-crash.cjs --webkit
+node tests/podcast-crash.cjs
+```
+
+Die Solo-Probe kontrolliert Abschnitte von Ton- und Bildschirmaufnahmen, die lokale Wiederherstellung, Original und abgeschlossene WebM-Datei sowie den Umgang mit aktiven Tabs und der Löschbestätigung. Die Podcast-Probe vergleicht vor dem Host-Ausfall gespeicherte PCM-Samples mit den danach wirklich heruntergeladenen WAV-Spuren. Sie kontrolliert Kapitel, fehlende Abschlussmarkierung und Gastkopie. Das ist keine Aussage über beliebige Geräte oder lange Konferenzen.
+
+## Quellen und Lizenztexte prüfen
+
+Die beiden folgenden Läufe öffnen die Offline-Ansicht mit Touch beziehungsweise Tastatur, vergleichen die aufgeklappten Texte mit den Projektdateien und prüfen Escape, Fokusrückkehr und Linkziel. Das externe Ziel wird lokal abgefangen. Mit `--pages` als letztem Argument prüft der Test die öffentliche Seite und vergleicht die HTML-Datei byteweise.
+
+```sh
+node tests/licenses.cjs chromium
+node tests/licenses.cjs webkit
+```
