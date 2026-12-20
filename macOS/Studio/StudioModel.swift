@@ -1,0 +1,291 @@
+import AVFoundation
+import AppKit
+import FileProvider
+import Foundation
+import Observation
+import ScreenCaptureKit
+import SwiftUI
+
+enum Area:String,CaseIterable,Identifiable {
+    case stage="Studio", library="Aufnahmen", planner="Ablauf", settings="Einstellungen"
+    var id:String{rawValue}
+    var icon:String{ switch self {
+    case .stage:"waveform";case .library:"rectangle.stack";case .planner:"text.bubble";case .settings:"gearshape"
+    }}
+}
+enum Mode:String,CaseIterable,Identifiable {
+    case solo="Allein", host="Mit Gästen", join="Einladung"
+    var id:String{rawValue}
+}
+struct StudioSummary:Sendable {
+    let rooms:[Studio], takes:[Take], bytes:Int64
+}
+@MainActor @Observable final class Monitor {
+    var level:Float=0
+    var selfImage:NSImage?
+    var displayImage:NSImage?
+}
+struct Prompt:Codable,Equatable {
+    var script="", title="",questions="",ideas=""
+    var speed=32.0
+}
+@MainActor @Observable final class StudioModel {
+    static weak var current:StudioModel?
+    let journal:Journal
+    @ObservationIgnored let transfer:Transfer
+    @ObservationIgnored let signIn=SignIn()
+    @ObservationIgnored var engine:StudioEngine!
+    @ObservationIgnored var tasks=[Task<Void,Never>]()
+    @ObservationIgnored var tokens=[String:String]()
+    @ObservationIgnored var observers=[NSObjectProtocol]()
+    @ObservationIgnored var hasStarted=false
+    @ObservationIgnored var lastMeter:Int64=0
+    @ObservationIgnored var lastSelf:Int64=0
+    @ObservationIgnored var savedState:String=""
+    @ObservationIgnored var captureLock=false
+    @ObservationIgnored var credential=""
+    @ObservationIgnored var testMode=false
+    @ObservationIgnored var lease:NSObjectProtocol?
+    @ObservationIgnored var rendering=Set<String>()
+    var currentStudio:Studio?
+    var rooms=[Studio]()
+    var takes=[Take]()
+    var albums=[String:Album]()
+    var completed=Set<String>()
+    var area:Area? = .stage
+    var mode:Mode = .solo
+    var projectTitle="Meine erste Folge"
+    var displayName=""
+    var episodeTitle=""
+    var preset=Preset()
+    var microphones=[DeviceChoice]()
+    var cameras=[DeviceChoice]()
+    var chosenMicrophone=""
+    var monitor=Monitor()
+    var remote:CallBridge?
+    var invitation=""
+    var invitationText=""
+    var origin="http://127.0.0.1:8787"
+    var accessInput=""
+    var plan:Plan?
+    var liveState:StudioState?
+    var flags=Set(["screen","planner","assistant","editor"])
+    var connectivity=""
+    var status="Bereit für die Vorschau"
+    var ready=false
+    var recordID:String?
+    var startMS:Int64=0
+    var currentTake:Take?
+    var busy=false
+    var finishing=false
+    var preview=false
+    var showingShare=false
+    var recordingScreen=false
+    var muted=false
+    var accepted=false
+    var allowControl=false
+    var storageBytes:Int64=0
+    var lastFailure=""
+    var transportMessage=""
+    var prompt=Prompt()
+    var promptActive=false
+    var scrolling=false
+    var promptRevision=0
+    var screenList=[SCDisplay]()
+    var lastImport=""
+    var knownUpdate:UpdateFeed.Description?
+    var scriptKey="planner.draft"
+    var selectedStudio:String?
+    var introComplete=false
+    var hasGroup=false
+    var isRecording:Bool{recordID != nil}
+    var sessionOpen:Bool{ currentStudio != nil }
+    var online:Bool{currentStudio?.isRemote==true}
+    var participant:Person?{ liveState?.people?.first{$0.id==liveState?.me} }
+    var host:Bool{currentStudio?.role=="host"}
+    var canStart:Bool{
+        if !sessionOpen || !host || isRecording || !accepted || !preview || busy || finishing {return false}
+        if online {return ready && liveState?.active==nil && liveState?.people?.filter({$0.admitted==1}).allSatisfy({$0.consent==1 && $0.online==true}) == true}
+        return true
+    }
+    var shortState:String{
+        "\(isRecording ? "recording":"idle") \(muted ? "muted":"audible") \(sessionOpen ? "open":"closed")"
+    }
+    var accountID:String { "account."+Data(origin.utf8).sha256 }
+    var incoming:Invite?{URL(string:invitationText).flatMap{try? Invite($0)}}
+    var newStudioValid:Bool{
+        guard !displayName.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,displayName.count<=48 else{return false}
+        if mode == .join{return incoming != nil}
+        return !projectTitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && projectTitle.count<=80 && (mode == .solo || plan?.host==true)
+    }
+    var stepHint:String{
+        if isRecording {return "Die Spuren werden auf diesem Mac gesichert."}
+        if !preview{return "Die Vorschau startet erst mit deiner Freigabe."}
+        if !sessionOpen {
+            if displayName.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{return "Gib vor dem Öffnen deinen Namen ein."}
+            if mode == .host && plan?.host != true{return "Verbinde unter Einstellungen deinen Studiodienst."}
+            if mode == .join && incoming==nil{return "Füge deinen vollständigen Einladungslink ein."}
+            if !accepted{return "Bestätige die Aufnahme, um fortzufahren."}
+            return "Bereit zum Öffnen."
+        }
+        if online && !ready{return connectivity}
+        if !accepted{return "Stimme vor der nächsten Aufnahme erneut zu."}
+        if !host{return "Die Leitung startet die Aufnahme."}
+        if !canStart{return "Warte, bis alle Gäste verbunden und einverstanden sind."}
+        return "Du kannst die Aufnahme starten."
+    }
+    init(journal:Journal)throws{
+        self.journal=journal;transfer=Transfer(journal)
+        #if DEBUG
+        testMode=ProcessInfo.processInfo.arguments.contains("--studio-test") && ProcessInfo.processInfo.environment["STUDIO_TEST_ROOT"] != nil
+        #endif
+        try journal.repair()
+        preset=try journal.read("preset",as:Preset.self) ?? Preset()
+        preset.monitor=false
+        origin=try journal.read("service",as:String.self) ?? origin
+        displayName=try journal.read("name",as:String.self) ?? ""
+        prompt=try journal.read(scriptKey,as:Prompt.self) ?? Prompt()
+        hasGroup=StudioPaths.usingGroup != nil
+        Self.current=self
+        engine=StudioEngine(store:journal,output:.init(audio:{[weak self] pcm,rate,level in
+            Task{@MainActor [weak self] in
+                guard let self,preview else{return}
+                if ticksUs()-lastMeter>75_000 {monitor.level=level;lastMeter=ticksUs()}
+                if online{remote?.sound(pcm,rate:rate)}
+            }
+        },image:{[weak self] lane,bytes in
+            Task{@MainActor [weak self] in
+                guard let self,preview else{return}
+                if lane == .screen && !recordingScreen{return}
+                if lane == .video{monitor.selfImage=NSImage(data:bytes)}else{monitor.displayImage=NSImage(data:bytes)}
+                remote?.picture(lane,jpeg:bytes)
+            }
+        },error:{ [weak self] note in
+            Task{@MainActor [weak self] in await self?.deviceLost(note)}
+        },shareEnded:{[weak self] note in
+            Task{@MainActor [weak self] in
+                guard let self,recordingScreen else{return}
+                await stopSharing()
+                lastFailure="Die Bildschirmfreigabe wurde beendet. \(note)"
+            }
+        }))
+        refreshDevices()
+        try refreshFiles()
+    }
+    func begin(){
+        guard !hasStarted else{return}
+        hasStarted=true
+        for event in [AVCaptureDevice.wasConnectedNotification,AVCaptureDevice.wasDisconnectedNotification, .AVAudioEngineConfigurationChange] {
+            observers.append(NotificationCenter.default.addObserver(forName:event,object:nil,queue:.main){[weak self] note in
+                let removed=(note.object as? AVCaptureDevice)?.uniqueID
+                let disconnected=note.name==AVCaptureDevice.wasDisconnectedNotification
+                Task{@MainActor [weak self] in
+                    guard let self else{return}
+                    refreshDevices()
+                    if disconnected && preview,let removed, removed==preset.camera || removed==preset.mic {await deviceLost("Ein ausgewähltes Aufnahmegerät wurde getrennt.")}
+                }
+            })
+        }
+        tasks.append(Task{[weak self] in
+            while !Task.isCancelled {
+                guard let self else{return}
+                await syncAll()
+                try? await Task.sleep(for:.milliseconds(isRecording ? 820:1750))
+            }
+        })
+        if !testMode {
+            tasks.append(Task{[weak self] in
+                guard let self,let saved=try? Vault.get(accountID) else{return}
+                credential=saved
+                try? await verifyAccount(token:saved)
+            })
+        }
+    }
+    func cleanup(){
+        tasks.forEach{$0.cancel()}; observers.forEach{NotificationCenter.default.removeObserver($0)}
+        remote?.destroy()
+        try? journal.save(scriptKey,prompt)
+        if let lease {ProcessInfo.processInfo.endActivity(lease)}
+    }
+    func refreshDevices(){
+        microphones=Devices.microphones();cameras=Devices.cameras()
+    }
+    func refreshFiles()throws{
+        let r=try journal.rooms(),t=try journal.takes()
+        if rooms != r{rooms=r}
+        let fingerprint=t.map{"\($0.id).\($0.state).\($0.pending).\($0.sent).\($0.exported)"}.joined()
+        let root=journal.root
+        storageBytes=(try? root.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 0
+        if fingerprint != savedState || !t.isEmpty && takes.isEmpty{
+            takes=t;savedState=fingerprint
+            var received=Set<String>()
+            for item in t where item.closed {
+                if let album=try journal.read("album."+item.id,as:Album.self){albums[item.id]=album}
+                if let m=try journal.read("manifest."+item.id,as:Manifest.self),m.complete,m.chunks?.count==item.total{received.insert(item.id)}
+            }
+            completed=received
+        }
+    }
+    func present(_ error:Error){if !(error is CancellationError){lastFailure=error.localizedDescription}}
+    func job(_ action:@escaping @MainActor ()async throws->Void) {
+        guard !busy else{return}
+        busy=true;lastFailure=""
+        Task { @MainActor in
+            defer{busy=false}
+            do{try await action()}catch{present(error)}
+        }
+    }
+    func changeOrigin(){
+        credential="";plan=nil;accessInput=""
+    }
+    func verifyAccount(token:String)async throws{
+        let service=try Service(origin,token:token)
+        let profile:Plan=try await service.get("account")
+        let canonical=service.origin.absoluteString
+        try checkStudio(canonical == (try Service.validate(origin)).absoluteString,"Die Adresse hat sich geändert.")
+        origin=canonical
+        if !testMode{try Vault.set(accountID,token)}
+        credential=token;plan=profile
+        try journal.save("service",canonical)
+        accessInput=""
+    }
+    func connectLocal()async throws{
+        origin="http://127.0.0.1:8787";changeOrigin()
+        let key=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".aufnahmestudio/service/host.key")
+        guard let value=try? String(contentsOf:key,encoding:.utf8) else{throw StudioError("Lokalen Dienst zuerst mit „Studio-Dienst starten“ öffnen.")}
+        try await verifyAccount(token:value.trimmingCharacters(in:.whitespacesAndNewlines))
+    }
+    func logout()throws{
+        if !testMode{try Vault.set(accountID,nil)}
+        changeOrigin()
+    }
+    func receiveInvite(_ url:URL){
+        do{
+            _=try Invite(url)
+            try checkStudio(!sessionOpen && !isRecording,"Schließe zuerst das aktuelle Studio. Die Aufnahme läuft weiter.")
+            area = .stage;mode = .join;invitationText=url.absoluteString;accepted=false
+        } catch {present(error)}
+    }
+    func previewNow() async throws {
+        if preview {
+            try checkStudio(!sessionOpen,"Beende zuerst das Studio.")
+            preview=false;monitor=Monitor()
+            await engine.close();status="Bereit für die Vorschau";return
+        }
+        try StudioPaths.writable(journal.root)
+        try journal.save("preset",preset)
+        #if DEBUG
+        if testMode{engine.testInput(preset:preset)}else{try await engine.prepare(preset)}
+        #else
+        try await engine.prepare(preset)
+        #endif
+        chosenMicrophone=preset.mic
+        preview=true;muted=false;status="Vorschau · nur bei dir"
+    }
+    func changeMic(_ id:String)async throws{
+        guard preview else{return}
+        var next=preset;next.mic=id
+        try await engine.switchTo(next)
+        preset=next;chosenMicrophone=id;try journal.save("preset",next)
+    }
+}

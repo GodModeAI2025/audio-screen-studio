@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de">
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'">
+<title>Schnitt</title>
+<link rel="stylesheet" href="cut.css">
+<form>
+  <div class="points">
+    <label>Von <input required id="start" type="number" step="0.001" min="0" value="0"> Sekunden</label>
+    <label>Bis <input required id="end" type="number" step="0.001" min="0"> Sekunden</label>
+  </div>
+  <div id="bar"><span></span></div>
+  <div class="buttons">
+    <button id="listen" type="button">Ausschnitt abspielen</button>
+    <output aria-live="polite"></output>
+    <button id="cut" type="submit">Schnitt exportieren</button>
+  </div>
+</form>
+<script src="cut.js"></script>
+</html>
