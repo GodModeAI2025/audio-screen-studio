@@ -47,6 +47,7 @@ for test in RateTest WriterTest QualityTest MixTest UpdateTest DriveTest DriveSy
 done
 measure HybridTest macOS/Scripts/swifttest.sh HybridTest 60
 measure Steuerung node macOS/Tests/desktop.mjs "$app" "$out"
+measure VierStimmen node macOS/Tests/voices.mjs "$app" "$out"
 measure ZweiMacProfile node macOS/Tests/duo.mjs "$app" "$out"
 measure FrueherAbbruch node macOS/Tests/guest.mjs "$app" 0 "$out" --early
 measure LaufenderAbbruch node macOS/Tests/guest.mjs "$app" 0 "$out" --crash

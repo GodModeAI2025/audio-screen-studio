@@ -132,13 +132,27 @@ export class Archive {
       409,
       'Der Warteraum ist voll.',
     );
+    // Keep a stable studio label when guests share a name. The admission
+    // controls, WebRTC tiles, chat and archived tracks all refer to this person.
+    const normalized = (value) => value.normalize('NFC').replace(/\s+/gu, ' ').toLowerCase();
+    const used = new Set(
+      this.list('SELECT name FROM members WHERE room=? AND revoked=0', room).map((m) => normalized(m.name)),
+    );
+    const requested = clean(name, 48);
+    let shown = requested;
+    for (let i = 2; used.has(normalized(shown)); i++) {
+      const suffix = ' · ' + i;
+      let stem = requested;
+      while (stem.length + suffix.length > 48) stem = Array.from(stem).slice(0, -1).join('');
+      shown = stem.trimEnd() + suffix;
+    }
     const token = secret(),
       id = randomUUID();
     this.run(
       "INSERT INTO members(id,room,name,role,access) VALUES(?,?,?,'guest',?)",
       id,
       room,
-      clean(name, 48),
+      shown,
       digest(token),
     );
     this.bump(room);

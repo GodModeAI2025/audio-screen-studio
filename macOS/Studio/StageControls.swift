@@ -344,7 +344,7 @@ struct ParticipantRow: View {
             HStack {
                 Image(
                     systemName: person.role == "host" ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
-                Text(person.name).bold().lineLimit(1)
+                Text(person.name).bold().lineLimit(1).truncationMode(.middle).help(person.name)
                 if person.role == "producer" { Text("Produktion").font(.caption) }
                 Spacer()
                 Text(

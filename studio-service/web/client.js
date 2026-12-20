@@ -200,6 +200,7 @@ async function snapshot(s) {
   $('brand').textContent = s.branding || '';
   $('brand').hidden = !s.branding;
   const mine = s.people?.find((p) => p.id === s.me);
+  if (mine) $('selfState').textContent = mine.name + ' · ' + (sources.get('audio')?.enabled ? 'Du' : 'Stumm');
   $('role').textContent =
     mine?.role === 'producer' ? 'Produktion' : mine?.role === 'host' ? 'Leitung' : s.waiting ? 'Warteraum' : 'Gast';
   if (document.activeElement !== $('label') && !$('label').dataset.changed) $('label').value = s.branding || '';
@@ -385,7 +386,8 @@ action('mute', () => {
   t.enabled = !t.enabled;
   $('mute').textContent = t.enabled ? 'Stummschalten' : 'Mikrofon einschalten';
   $('mute').setAttribute('aria-pressed', String(!t.enabled));
-  $('selfState').textContent = $('name').value.trim() + ' · ' + (t.enabled ? 'Du' : 'Stumm');
+  const ownLabel = state?.people?.find((p) => p.id === state.me)?.name || $('name').value.trim();
+  $('selfState').textContent = ownLabel + ' · ' + (t.enabled ? 'Du' : 'Stumm');
 });
 async function endShare() {
   if (!share) return;

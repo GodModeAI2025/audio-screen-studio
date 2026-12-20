@@ -92,11 +92,17 @@ try {
   await host.getByRole('button', { name: 'Leo als Produktion einlassen', exact: true }).click();
   await lead.locator('#role').getByText('Produktion', { exact: true }).waitFor();
   const a = await open('Robin', 390, invite);
-  const b = await open('Kim', 320, invite);
-  for (const name of ['Robin', 'Kim'])
+  const b = await open('Robin', 320, invite);
+  for (const name of ['Robin', 'Robin · 2'])
     await host.getByRole('button', { name: name + ' einlassen', exact: true }).click();
   const participants = [host, lead, a, b];
   await Promise.all(participants.map(waitPeers));
+  assert.equal(await a.textContent('#selfState'), 'Robin · Du');
+  assert.equal(await b.textContent('#selfState'), 'Robin · 2 · Du');
+  for (const name of ['Robin', 'Robin · 2']) await host.locator('#grid').getByText(name, { exact: true }).waitFor();
+  await b.click('#mute');
+  assert.equal(await b.textContent('#selfState'), 'Robin · 2 · Stumm');
+  await b.click('#mute');
   assert.equal(await a.isVisible('#production'), false);
   assert.equal(await lead.isVisible('#record'), false);
   await lead.fill('#label', 'Klangbild');
@@ -129,6 +135,7 @@ try {
   await b.click('#send button');
   for (const p of participants) await p.getByText('Vier Stimmen', { exact: false }).first().waitFor();
   assert.equal(await extra.locator('#grid figure,#chat div').count(), 0);
+  assert.match(await host.textContent('#chat'), /Robin · 2/);
   await Promise.all(participants.map((p, i) => audit(p, 'Gespräch ' + i)));
   await host.waitForTimeout(1400);
   await host.click('#stop');
@@ -157,7 +164,7 @@ try {
       const file = join(dir, i + '-' + dl.suggestedFilename());
       await dl.saveAs(file);
       const content = readFileSync(file);
-      const label = ['Mira', 'Leo', 'Robin', 'Kim'][i];
+      const label = ['Mira', 'Leo', 'Robin', 'Robin · 2'][i];
       const sent = archive.list(
         'SELECT c.* FROM chunks c JOIN members m ON c.member=m.id WHERE m.name=? AND c.track=? ORDER BY seq',
         label,

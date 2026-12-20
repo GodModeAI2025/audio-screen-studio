@@ -60,6 +60,8 @@ struct Prompt: Codable, Equatable {
     @ObservationIgnored var rendering = Set<String>()
     #if DEBUG
     @ObservationIgnored var controlBounds = CGRect.zero
+    @ObservationIgnored var mixerFrames = [String: CGRect]()
+    @ObservationIgnored var mixerVolumes = [String: Double]()
     #endif
     var currentStudio: Studio?
     var rooms = [Studio]()

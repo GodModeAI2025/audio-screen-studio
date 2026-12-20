@@ -82,6 +82,11 @@ import WebKit
         }
         guard let editor else { throw StudioError("Keine Verbindung zum Schnittfenster.") }
         try await screenshot(mixing ? "mischung" : "schnitt", sheet: true)
+        if CommandLine.arguments.contains("--studio-voices-test") {
+            let value = try await editor.evaluateJavaScript("document.querySelector('#end').valueAsNumber")
+            try checkStudio(value as? Double == 8.06, "Ende um eine Millisekunde verschoben.")
+            try await mixerActions()
+        }
         func cuts() -> [URL] {
             ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter
             { $0.lastPathComponent.hasPrefix(mixing ? "Mischung · " : "Schnitt · ") }
@@ -124,8 +129,11 @@ import WebKit
             try await wait("Start") { NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) }
             if CommandLine.arguments.contains("--studio-call-test")
                 || CommandLine.arguments.contains("--studio-pair-test")
+                || CommandLine.arguments.contains("--studio-voices-test")
             {
-                if CommandLine.arguments.contains("--studio-pair-test") {
+                if CommandLine.arguments.contains("--studio-voices-test") {
+                    try await fourVoices()
+                } else if CommandLine.arguments.contains("--studio-pair-test") {
                     try await pairedStudios()
                 } else {
                     try await conference()
@@ -632,6 +640,111 @@ extension StudioHarness {
         try checkStudio(
             try reopened.read("album." + id, as: Album.self)?.tracks.count == 5,
             "Das Projekt ließ sich nicht wieder öffnen.")
+    }
+}
+#endif
+
+#if DEBUG
+extension StudioHarness {
+    // A compact four-person conversation. The first 400 ms carry four known
+    // frequencies for checking the audio effects of the actual mixer buttons.
+    func fourVoices() async throws {
+        let journal = model.journal
+        let people = ["Marie", "Alex", "Jun", "Alex"]
+        let room = Studio.local(title: "Bauhaus am Fluss", name: people[0])
+        try journal.register(room)
+        let id = UUID().uuidString.lowercased()
+        try journal.start(room, id: id, title: "Stadtgespräche · Wem gehört der Park?", start: clockMS())
+        let take = try journal.take(id)
+        let folder = try journal.directory(take)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var album = Album(id: id, title: take.title, start: take.start, tracks: [], note: "")
+        let delays = [0, 20, 40, 60]
+        let frequencies = [310, 460, 690, 880]
+        for (i, person) in people.enumerated() {
+            let member = i == 0 ? room.member : UUID().uuidString.lowercased()
+            let audio = "Stimme-\(i).wav"
+            let rate = [48000, 44100, 48000, 44100][i]
+            var values = Signal.pcm(0, length: rate * 8, hz: Double(frequencies[i]), rate: Double(rate))
+            for n in values.indices {
+                let t = Double(n) / Double(rate)
+                if t < 0.45 { continue }
+                let x = t * 1.55 + Double(i) * 2.3
+                let envelope = pow(max(0, sin(x)), 0.4) * (0.25 + 2.6 * abs(sin(x * 12) * cos(x * 4.7)))
+                values[n] *= Float(envelope)
+            }
+            let bytes = PCMConverter.encode(values)
+            let data = try Wave.header(bytes: bytes.count, rate: rate) + bytes
+            try data.write(to: folder.appendingPathComponent(audio))
+            album.tracks.append(
+                TrackFile(
+                    member: member, name: person, lane: .audio, file: audio, atUs: Int64(delays[i] * 1000),
+                    durationUs: 8_000_000))
+        }
+        let guest = album.tracks[3]
+        let video = TrackFile(
+            member: guest.member, name: guest.name, lane: .video, file: "Kamera.mov", atUs: 0, durationUs: 8_000_000
+        )
+        var withCamera = album
+        withCamera.tracks.append(video)
+        try checkStudio(
+            withCamera.displayName(video) == "Alex · 2" && withCamera.displayName(album.tracks[1]) == "Alex · 1",
+            "Kamera hat eine andere Bezeichnung als der Ton.")
+        try journal.close(id)
+        try journal.save("album." + id, album)
+        try model.refreshFiles()
+        model.area = .library
+        try await Task.sleep(for: .milliseconds(500))
+        try await editor(journal.take(id), mixing: true)
+        try await wait("Schließen des Schnittfensters") {
+            NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible })?.attachedSheet == nil
+        }
+        try await Task.sleep(for: .milliseconds(450))
+    }
+    func mixerActions() async throws {
+        guard
+            let view = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible })?.attachedSheet?.contentView
+        else { throw StudioError("Editor fehlt.") }
+        guard let window = view.window else { throw StudioError("Kein Fenster.") }
+        func click(_ key: String) async throws {
+            guard let box = model.mixerFrames[key], box.width > 8, box.height > 8,
+                view.bounds.contains(box)
+            else { throw StudioError("Fehlendes oder verdecktes Ziel " + key) }
+            let point = NSPoint(x: box.midX, y: view.bounds.height - box.midY)
+            for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard
+                    let m = NSEvent.mouseEvent(
+                        with: t, location: point, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                        context: nil, eventNumber: 1, clickCount: 1, pressure: t == .leftMouseDown ? 1 : 0)
+                else { throw StudioError("Keine Eingabe.") }
+                // Only the front sheet of our own isolated debug window.
+                NSApp.postEvent(m, atStart: false)
+            }
+            try await Task.sleep(for: .milliseconds(160))
+        }
+        let people = ["Marie", "Alex · 1", "Jun", "Alex · 2"]
+        for (i, person) in people.enumerated() {
+            let mute = "mute-" + person
+            let file = "Stimme-\(i).wav"
+            try clickGuard(model.mixerVolumes.isEmpty)
+            try await click(mute)
+            try checkStudio(model.mixerVolumes == [file: 0], "Falsche Stimme stumm bei " + person)
+            try await click("gain-" + person)
+            try checkStudio(model.mixerVolumes == [file: 0], "Gesperrter Regler hat reagiert.")
+            try await click(mute)
+            try clickGuard(model.mixerVolumes.isEmpty)
+            try await click("gain-" + person)
+            try checkStudio(
+                model.mixerVolumes.count == 1 && (0.01...0.99).contains(model.mixerVolumes[file] ?? -1),
+                "Falscher Regler bei " + person)
+            try await click("reset")
+            try clickGuard(model.mixerVolumes.isEmpty)
+        }
+        try await click("mute-Alex · 2")
+        try checkStudio(model.mixerVolumes == ["Stimme-3.wav": 0], "Falscher Exportpegel.")
+        try await screenshot("pegeldemo", sheet: true)
+        func clickGuard(_ ok: Bool) throws { try checkStudio(ok, "Pegel wurden nicht wiederhergestellt.") }
     }
 }
 #endif

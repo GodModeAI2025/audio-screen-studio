@@ -10,6 +10,16 @@ struct Album: Codable, Sendable {
     let id: String, title: String, start: Int64
     var tracks: [TrackFile]
     let note: String
+    // Older projects can contain several guests sharing a display name.
+    // Number people once, including audio-only guests, across all sources.
+    func displayName(_ track: TrackFile) -> String {
+        var ids = [String]()
+        for t in tracks where t.name == track.name && !ids.contains(t.member) {
+            ids.append(t.member)
+        }
+        guard ids.count > 1, let i = ids.firstIndex(of: track.member) else { return track.name }
+        return track.name + " · " + String(i + 1)
+    }
 }
 enum MediaExport {
     private static let fm = FileManager.default

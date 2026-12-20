@@ -49,7 +49,7 @@ struct SoundPreview: View {
     let stems: [EditorStem]
     let volumes: [String: Double]
     @State private var traces = [[Float]]()
-    var colors: [Color] {
+    static var colors: [Color] {
         [
             Color(red: 0.35, green: 0.91, blue: 0.80), Color(red: 0.69, green: 0.62, blue: 1),
             Color(red: 1, green: 0.65, blue: 0.51), Color.cyan,
@@ -106,7 +106,8 @@ struct SoundPreview: View {
                                 path.addLine(to: .init(x: base, y: mid + h))
                             }
                             ctx.stroke(
-                                path, with: .color(colors[row % colors.count].opacity(volume > 0 ? 1 : 0.4)),
+                                path,
+                                with: .color(Self.colors[row % Self.colors.count].opacity(volume > 0 ? 1 : 0.4)),
                                 lineWidth: max(1, width))
                         }
                         let x = size.width * position / duration
@@ -123,7 +124,7 @@ struct SoundPreview: View {
                         .accessibilityLabel(playing ? "Pause" : "Abspielen").help(playing ? "Pause" : "Abspielen")
                     Slider(value: Binding(get: { position }, set: seek), in: 0...duration)
                         .accessibilityLabel("Wiedergabeposition").accessibilityValue(time(position))
-                        .tint(colors[0])
+                        .tint(Self.colors[0])
                 }
             }
         }.foregroundStyle(.white).padding(18).background(Color(red: 0.076, green: 0.092, blue: 0.17))

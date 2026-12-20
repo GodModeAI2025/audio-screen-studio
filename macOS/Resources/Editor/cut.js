@@ -43,7 +43,9 @@
   window.configure = (key, seconds) => {
     session = key;
     full = seconds;
-    duration = Math.ceil(seconds * 1000) / 1000;
+    // The last displayed millisecond always maps to the exact original
+    // duration in perform(). Avoid 8.06 becoming 8.061 through Math.ceil().
+    duration = Math.max(0.001, Math.round(seconds * 1000) / 1000);
     a.max = b.max = String(duration);
     b.value = String(duration);
     show();

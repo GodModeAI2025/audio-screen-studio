@@ -57,9 +57,7 @@ struct EditorView: View {
         }
     }
     private func name(_ item: TrackFile) -> String {
-        let duplicates = items.filter { $0.lane == item.lane && $0.name == item.name }
-        guard duplicates.count > 1, let i = duplicates.firstIndex(of: item) else { return item.name }
-        return item.name + " · " + String(i + 1)
+        model.albums[take.id]?.displayName(item) ?? item.name
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -127,6 +125,9 @@ struct EditorView: View {
             .onAppear { selected = voices.count > 1 ? combined : voices.first?.id ?? items.first?.id ?? "" }
             .task(id: key) { await load() }
             .onChange(of: volumes) {
+                #if DEBUG
+                if model.testMode { model.mixerVolumes = volumes }
+                #endif
                 if let mix, let item = player?.currentItem { mix.update(item, volumes: volumes) }
                 if result != nil {
                     result = nil
@@ -147,6 +148,13 @@ struct EditorView: View {
                     levels = [:]
                 }
                 .disabled(muted.isEmpty && levels.values.allSatisfy { $0 == 1 })
+                #if DEBUG
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: { rect in
+                    if model.testMode { model.mixerFrames["reset"] = rect }
+                }
+                #endif
             }
             ForEach(voices) { voice in
                 let id = voice.id
@@ -155,7 +163,12 @@ struct EditorView: View {
                 let who = name(voice)
                 VStack(spacing: 3) {
                     HStack {
-                        Text(who).lineLimit(1).help(who)
+                        let color = SoundPreview.colors[
+                            (voices.firstIndex(of: voice) ?? 0) % SoundPreview.colors.count]
+                        Circle().fill(color).frame(width: 9, height: 9)
+                            .overlay(Circle().strokeBorder(.primary.opacity(0.2)))
+                            .accessibilityHidden(true)
+                        Text(who).lineLimit(1).truncationMode(.middle).help(who)
                         Spacer()
                         Text(
                             silent ? "Stumm" : value.wrappedValue.formatted(.percent.precision(.fractionLength(0)))
@@ -168,9 +181,25 @@ struct EditorView: View {
                             Image(systemName: silent ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(
                                 width: 24, height: 19)
                         }.accessibilityLabel(who + (silent ? " einschalten" : " stummschalten")).help(
-                            silent ? "Stimme einschalten" : "Stummschalten")
+                            silent ? "Stimme einschalten" : "Stummschalten"
+                        )
+                        #if DEBUG
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .global)
+                        } action: { rect in
+                            if model.testMode { model.mixerFrames["mute-" + who] = rect }
+                        }
+                        #endif
                         Slider(value: value, in: 0...1, step: 0.01).disabled(silent).accessibilityLabel(
-                            "Lautstärke von " + who)
+                            "Lautstärke von " + who
+                        )
+                        #if DEBUG
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .global)
+                        } action: { rect in
+                            if model.testMode { model.mixerFrames["gain-" + who] = rect }
+                        }
+                        #endif
                     }
                 }
             }

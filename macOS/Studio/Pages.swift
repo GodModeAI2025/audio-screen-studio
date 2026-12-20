@@ -114,7 +114,7 @@ struct RecordingCard: View {
                         Image(
                             systemName: t.lane == .audio
                                 ? "waveform" : t.lane == .screen ? "display" : t.lane == .video ? "video" : "doc")
-                        Text(t.name)
+                        Text(album.displayName(t)).lineLimit(1).truncationMode(.middle).help(album.displayName(t))
                         Text(t.lane.label).foregroundStyle(.secondary)
                         Spacer()
                         if t.durationUs > 0 {
@@ -123,7 +123,7 @@ struct RecordingCard: View {
                         }
                         if let file = try? model.journal.directory(take).appendingPathComponent(t.file) {
                             ShareLink(item: file) { Label("Teilen", systemImage: "square.and.arrow.up") }
-                                .accessibilityLabel("\(t.name) · \(t.lane.label) teilen")
+                                .accessibilityLabel("\(album.displayName(t)) · \(t.lane.label) teilen")
                             Image(systemName: "hand.draw").help("Datei in den Finder ziehen").draggable(file)
                         }
                     }.frame(minHeight: 28)

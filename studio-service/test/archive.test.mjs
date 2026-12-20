@@ -140,3 +140,31 @@ test('Bewusstes Beenden eines offenen Gastuploads erhält empfangene Teile und k
   assert.equal(result.people[1].complete, 1);
   assert.deepEqual(Buffer.from(store.media(H, take, G.id, 'audio', 0).data), data);
 });
+
+test('Gleiche Anzeigenamen unterscheiden, ohne dem Warteraum andere Personen zu zeigen', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'studio-label-'));
+  const archive = new Archive(dir);
+  t.after(() => {
+    archive.db.close();
+    rmSync(dir, { recursive: true });
+  });
+  const host = archive.create({ name: 'Amélie', title: 'Im Park' }, 'local:admin');
+  const addGuest = (name) => archive.join({ ...host, name });
+  const a = addGuest('Amélie · 2');
+  const b = addGuest('Ame\u0301lie');
+  const room = archive.state(archive.member(host.token), new Set());
+  assert.deepEqual(
+    room.people.map((p) => p.name.normalize()),
+    ['Amélie', 'Amélie · 2', 'Amélie · 3'],
+  );
+  for (const seat of [a, b]) {
+    const group = archive.state(archive.member(seat.token, true), new Set());
+    assert(group.waiting);
+    assert(!group.people && !group.chat);
+  }
+  const long = '🎙'.repeat(24);
+  addGuest(long);
+  const c = addGuest(long);
+  const label = archive.member(c.token, true).name;
+  assert(label.endsWith(' · 2') && label.length <= 48 && label.isWellFormed());
+});
