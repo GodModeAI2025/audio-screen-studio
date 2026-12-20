@@ -14,14 +14,25 @@ const require=createRequire(import.meta.url),{chromium,webkit}=require('playwrig
 const cfg={dir:mkdtempSync(join(tmpdir(),'studio-live-')),hostKey:secret(),flags:['screen','editor','planner']};
 const errors=[];
 const time=Number(process.argv[2]||0);
-const gate=process.argv.includes('--silent')?await frozenLinks():null;
+const tls=process.argv.includes('--tls');
+const silent=process.argv.includes('--silent');
+const gate=(silent||tls)?await frozenLinks(tls?cfg.dir:null):null;
+if(tls)assert(gate.origin.startsWith('https://127.0.0.1:'));
 if(gate)cfg.origin=gate.origin;
 let service=await serve(cfg);
 gate?.use(service.port);
 cfg.port=Number(new URL(service.url).port);
 const b=process.argv.includes('--webkit')?await webkit.launch():await chromium.launch({executablePath:process.env.CHROME,args:['--autoplay-policy=no-user-gesture-required']});
 const open=async(url,name,width)=>{
-  const page=await b.newPage({viewport:{width,height:910}});
+  const page=await b.newPage({viewport:{width,height:910},ignoreHTTPSErrors:tls});
+  if(tls){
+    await page.route('**/*',route=>{
+      if(new URL(route.request().url()).origin===gate.origin)return route.continue();
+      errors.push('Eine externe Anfrage wurde blockiert.');
+      return route.abort();
+    });
+    page.on('websocket',ws=>{assert.equal(ws.url(),'wss://'+new URL(gate.origin).host+'/v1/signal')});
+  }
   page.setDefaultTimeout(10500);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')console.log(m.text().split('#')[0].slice(0,125))});
@@ -68,7 +79,7 @@ try{
   await h.waitForTimeout(1700);
   await g.click('#mute');assert.equal(await g.getAttribute('#mute','aria-pressed'),'true');await g.click('#mute');
   await g.click('#share');await h.waitForSelector('video[data-track=screen]',{state:'detached'});
-  if(gate){
+  if(silent){
     const began=performance.now();
     const recorded=()=>service.store.one('SELECT count(*) n FROM chunks').n;
     const before=recorded();
@@ -92,7 +103,9 @@ try{
     await service.close();service=null;
     const began=performance.now();
     await h.waitForTimeout(time*1000+15);
+    if(gate)cfg.port=0;
     service=await serve(cfg);
+    gate?.use(service.port);
     console.log('Realer SFU-Neustart nach',Math.round(performance.now()-began),'ms');
     await Promise.all([check(h),check(g)]);
   }
@@ -106,7 +119,7 @@ try{
     const path=join(cfg.dir,i+'.'+lane.format);writeFileSync(path,data);
     const frames=Number(execFileSync('ffprobe',['-v','error','-count_frames','-show_entries','stream=nb_read_frames','-of','csv=p=0',path]));
     assert(frames>0);
-    if(gate&&lane.track==='audio')assert(frames>=(time||30)*37,'Audiolänge reicht nicht über den Ausfall');
+    if(silent&&lane.track==='audio')assert(frames>=(time||30)*37,'Audiolänge reicht nicht über den Ausfall');
     console.log('Spur',lane.track,lane.n,'Abschnitte,',frames,'dekodierte Frames.');
   }
   const guestId=count.find(r=>r.track==='screen').member;

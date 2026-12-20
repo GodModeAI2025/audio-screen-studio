@@ -85,6 +85,25 @@ import AVFoundation
         try again.repair()
         let t=try again.take(partial)
         precondition(t.interrupted && t.total==1)
+        let prior=Studio(id:UUID().uuidString,title:"Einladung",member:UUID().uuidString,name:"Jo",role:"guest",origin:"https://studio.invalid")
+        let successor=Studio(id:prior.id,title:prior.title,member:UUID().uuidString,name:prior.name,role:"guest",origin:prior.origin)
+        try j.register(prior)
+        let unconfirmed=UUID().uuidString
+        try j.start(prior,id:unconfirmed,title:"Teilaufnahme",start:0)
+        try j.append(unconfirmed,member:prior.member,lane:.audio,at:0,duration:1,format:"wav",data:ref)
+        try again.repair()
+        do{
+            try again.renewGuest(prior,with:successor)
+            preconditionFailure("Zugangswechsel bei offener Übertragung")
+        }catch let e as StudioError{
+            precondition(e.description.contains("unbestätigte Spuren"))
+        }
+        let stored=try j.room(prior.id)
+        let heldParts=try j.parts(unconfirmed)
+        precondition(stored==prior && heldParts.first?.member==prior.member && heldParts.count==1)
+        let original=try j.data(unconfirmed,heldParts[0])
+        precondition(original==ref)
+        print("PASS Keine Übergabe offener Aufnahmen an einen neuen Zugang.")
         let muted=Signal.pcm(0,length:10)
         _=asPush(ring,muted,10,192003)
         precondition(asDropped(ring)==3)

@@ -76,6 +76,14 @@ try{
   await Promise.all(participants.map(p=>p.waitForFunction(()=>document.querySelector('#brand').textContent==='Klangbild')));
   const extra=await open('Toni',388,invite);
   await extra.waitForSelector('#role:text-is("Warteraum")');
+  // A reload in the waiting room must preserve this one request and
+  // still keep every track and the conversation out of that page.
+  const before=service.store.one('SELECT id FROM members WHERE name=?','Toni').id;
+  await extra.reload();
+  await extra.fill('#name','Toni');
+  await extra.click('#check');await extra.check('#consent');await extra.click('#join');
+  await extra.waitForSelector('#role:text-is("Warteraum")');
+  assert.deepEqual(service.store.list('SELECT id FROM members WHERE name=?','Toni').map(x=>x.id),[before]);
   const admit=host.getByRole('button',{name:'Toni einlassen',exact:true});
   await admit.waitFor();
   assert.equal(await admit.isDisabled(),true);

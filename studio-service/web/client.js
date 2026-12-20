@@ -29,7 +29,7 @@ async function api(route,body,headers={},token=seat?.token){
     headers:{...headers,...(token?{Authorization:'Bearer '+token}:{})},redirect:'error',
     body:!body?undefined:body instanceof ArrayBuffer?body:JSON.stringify(body)});
   const obj=await res.json();
-  if(!res.ok)throw Error(obj.error||'Keine Verbindung zum Studio.');
+  if(!res.ok)throw Object.assign(Error(obj.error||'Keine Verbindung zum Studio.'),{code:res.status});
   return obj;
 }
 function notice(kind,message){
@@ -179,7 +179,13 @@ action('enter',async()=>{
     const previous=sessionStorage.getItem(identity);
     let known=previous?JSON.parse(previous):null;
     if(known&&known.name===name){
-      try{await api('archive',null,{},known.token)}catch{known=null}
+      try{
+        const own=await api('seat',null,{},known.token);
+        if(known.member!==own.member||known.room!==own.room)throw Error('Dieser Zugang passt nicht zum Studio.');
+      }catch(error){
+        if(error.code!==403)throw error;
+        known=null;
+      }
     }else known=null;
     seat=known||await (guest?api('join',{room:match[1],invite:match[2],name}):api('rooms',{title:$('title').value,name}, {},$('secret').value.trim()));
     unlock=await holdSeat(seat.member);

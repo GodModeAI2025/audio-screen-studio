@@ -24,7 +24,7 @@ struct PrompterView:View {
             }
         }
         .padding(22).foregroundStyle(.white).environment(\.colorScheme,.dark)
-        .background(.black.opacity(0.82),in:.rect(cornerRadius:20))
+        .background(.black.opacity(model.online ? 0.96:0.82),in:.rect(cornerRadius:20))
     }
 }
 struct ScrollScript:NSViewRepresentable {

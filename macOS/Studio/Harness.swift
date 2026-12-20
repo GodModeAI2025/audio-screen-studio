@@ -289,10 +289,46 @@ extension StudioHarness {
             print(role,"Folge",index,"abgeschlossen.")
         }
         if host{
+            try await peer("left")
+            guard let connection=model.remote else{throw StudioError("Anruf beendet.")}
+            try await connection.action("remove",["id":guestID])
+            try await model.regenerate()
+            try await wait("Gast entfernt"){model.liveState?.people?.count==1}
+            try write("renewed.url",model.invitation)
+            try await wait("Neuer Gast ohne alte Rechte"){model.liveState?.people?.contains{$0.admitted==0 && $0.online==true}==true}
+            guard let waiting=model.liveState?.people?.first(where:{$0.admitted==0})else{throw StudioError("Kein Warteraum.")}
+            try checkStudio(waiting.id != guestID && waiting.role=="guest" && waiting.consent==0,"Alte Berechtigung blieb bestehen.")
+            try await peer("waiting")
+            try await connection.action("admit",["id":waiting.id,"role":"guest"])
+            try await peer("admitted")
             let original=URL(string:model.invitation)!
             await model.leave()
             model.receiveInvite(original)
             try checkStudio(!model.newStudioValid && model.invitationProblem != nil && !model.preview,"Eigene Einladung ließ einen zweiten Platz zu.")
+        }else{
+            try write("left")
+            try await peer("renewed.url")
+            let prior=model.rooms[0]
+            func again(_ file:String)async throws{
+                let link=try String(contentsOf:other.appendingPathComponent(file),encoding:.utf8)
+                model.receiveInvite(URL(string:link)!)
+                if !model.preview{try await model.previewNow()}
+                model.accepted=true
+                try await model.open()
+            }
+            do{
+                try await again("invite.url")
+                throw StudioError("Die alte Einladung hat einen entzogenen Zugang wieder geöffnet.")
+            }catch let e as HTTPFailure where e.code==403{}
+            try checkStudio(!model.sessionOpen && model.rooms==[prior],"Alte Einladung hat das lokale Projekt verändert.")
+            try await again("renewed.url")
+            try await wait("Erneut im Warteraum"){model.liveState?.waiting==true}
+            try checkStudio(!model.ready && model.liveState?.chat==nil && model.participant==nil,"Zu früh im Gespräch.")
+            try write("waiting")
+            try await wait("Neue Zulassung als Gast"){model.ready && model.participant?.role=="guest" && model.participant?.consent==1}
+            try checkStudio(model.rooms.count==1 && model.rooms[0].member != prior.member && model.rooms[0].directory==prior.directory && model.takes.count==2 && !model.canBrand,"Gastzugang oder lokale Aufnahmen nach der Neueinladung falsch.")
+            try write("admitted")
+            await model.leave()
         }
     }
     func conference() async throws{

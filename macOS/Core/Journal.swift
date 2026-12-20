@@ -26,6 +26,26 @@ final class Journal: @unchecked Sendable {
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         return dir
     }
+    // Replacement is only for a revoked guest seat in exactly the same
+    // studio. Earlier takes keep their original roster and bytes.
+    func canReplace(_ prior:Studio)throws {
+        let current=try room(prior.id)
+        try checkStudio(prior.isRemote && prior.role=="guest" && current==prior,
+                        "Der gespeicherte Gastzugang hat sich geändert.")
+        let old=try takes(prior.id)
+        try checkStudio(old.allSatisfy{$0.acked && $0.pending==0},
+                        "Der frühere Zugang wurde beendet. Hier liegen noch unbestätigte Spuren. Sichere sie unter Aufnahmen. Öffne die neue Einladung im Browser, um sie getrennt zu halten.")
+    }
+    func renewGuest(_ prior:Studio,with next:Studio)throws{
+        try db.transaction{
+            try canReplace(prior)
+            try checkStudio(next.id==prior.id && next.origin==prior.origin && next.name==prior.name &&
+                next.role=="guest" && next.title==prior.title && UUID(uuidString:next.member) != nil &&
+                next.member != prior.member,"Die neue Einladung gehört nicht zum gespeicherten Studio.")
+            try db.run("UPDATE rooms SET member=? WHERE id=? AND member=?",[next.member,prior.id,prior.member])
+            try checkStudio(try room(next.id)==next,"Der neue Gastzugang konnte nicht gespeichert werden.")
+        }
+    }
     func rooms()throws->[Studio]{
         try db.query("SELECT id,title,member,name,role,origin FROM rooms ORDER BY rowid DESC"){
             Studio(id:$0.str(0),title:$0.str(1),member:$0.str(2),name:$0.str(3),role:$0.str(4),origin:$0.str(5))

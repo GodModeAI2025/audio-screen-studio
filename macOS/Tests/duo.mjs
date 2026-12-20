@@ -32,7 +32,10 @@ try{
   const db=server.store
   const takes=db.list('SELECT id FROM takes ORDER BY start')
   assert.equal(takes.length,2)
-  assert.equal(db.one('SELECT count(*) n FROM members').n,2)
+  assert.equal(db.one('SELECT count(*) n FROM members').n,3)
+  assert.equal(db.one('SELECT count(*) n FROM members WHERE revoked=1 AND role=?','producer').n,1)
+  assert.equal(db.one('SELECT count(*) n FROM members WHERE revoked=0 AND role=?','guest').n,1)
+  assert.equal(db.one('SELECT count(DISTINCT member) n FROM participants').n,2)
   assert.equal(db.one('SELECT count(*) n FROM participants WHERE complete=1 AND interrupted=0').n,4)
   const albums=role=>{
     const folder=join(base,role,'Studios')
@@ -52,7 +55,7 @@ try{
     assert.deepEqual(readFileSync(join(a.dir,a.data.tracks.find(t=>t.member===voice.member&&t.lane==='audio').file)),original)
     for(const c of db.list('SELECT data,sha FROM chunks WHERE take=?',id))assert.equal(digest(c.data),c.sha)
   }
-  console.log('PASS Zwei native App-Profile, zwei Folgen, identischer Gastsitz, vier Quittungen, Gastton beim Host bytegleich, keine zweite Zulassung.')
+  console.log('PASS Zwei native App-Profile, zwei Folgen, identischer Gastsitz, vier Quittungen, Gastton beim Host bytegleich, erneute Zulassung nur nach Entzug und erneuter Einladung ohne Produktionsrechte.')
 }finally{
   for(const child of actors)if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL')
   await server?.close()

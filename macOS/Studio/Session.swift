@@ -5,7 +5,8 @@ import FileProvider
 extension StudioModel {
     func open(existing:Studio?=nil)async throws{
         try checkStudio(!sessionOpen && accepted && preview,"Vorschau und Zustimmung fehlen.")
-        var studio:Studio,token:String?,invite:String?
+        var studio:Studio,token:String?,invite:String?,replaced:Studio?
+        let originalInvitation=invitationText,originalMode=mode
         let name=displayName.trimmingCharacters(in:.whitespacesAndNewlines)
         let title=projectTitle.trimmingCharacters(in:.whitespacesAndNewlines)
         if let invitationProblem{throw StudioError(invitationProblem)}
@@ -17,8 +18,27 @@ extension StudioModel {
             }
             studio=existing
             if existing.isRemote{
-                token=try roomKey(existing)
-                if !testMode{invite=try Vault.get("invite."+Vault.key(existing))}
+                let previous=try roomKey(existing)
+                token=previous
+                if existing.role=="guest",let link=incoming,mode == .join{
+                    let api=try Service(existing.origin,token:previous)
+                    do{
+                        let seat:[String:String]=try await api.get("seat")
+                        try checkStudio(seat["room"]==existing.id && seat["member"]==existing.member,
+                            "Der gespeicherte Zugang passt nicht zu diesem Studio.")
+                    }catch let failure as HTTPFailure where failure.code==403 {
+                        // Only an explicit denial permits a new request to
+                        // join. A network timeout must never duplicate a seat.
+                        try journal.canReplace(existing)
+                        let visitor=try Service(link.origin)
+                        let key:AccessKey=try await visitor.post("join",["room":link.room,"invite":link.secret,"name":existing.name])
+                        try checkStudio(key.room==existing.id && key.role=="guest","Ungültiger Gastzugang.")
+                        studio=Studio(id:existing.id,title:existing.title,member:key.member,name:existing.name,
+                            role:"guest",origin:existing.origin)
+                        replaced=existing
+                        token=key.token
+                    }
+                }else if !testMode{invite=try Vault.get("invite."+Vault.key(existing))}
             }
         }else{
             try checkStudio(newStudioValid,"Name, Titel und Studiozugang prüfen.")
@@ -39,12 +59,18 @@ extension StudioModel {
                 token=key.token;invite=key.invite
             }
         }
-        try journal.register(studio)
+        try checkStudio(mode==originalMode && (originalMode != .join || invitationText==originalInvitation) &&
+            accepted && preview && !sessionOpen,"Die Angaben haben sich geändert. Prüfe bitte die Teilnahme erneut.")
+        if replaced==nil{try journal.register(studio)}
         if studio.isRemote {
             guard let token else{ throw StudioError("Studiozugang fehlt.") }
             if !testMode{
                 try Vault.set(Vault.key(studio),token)
                 if let invite{try Vault.set("invite."+Vault.key(studio),invite)}
+            }
+            if let replaced{
+                try journal.renewGuest(replaced,with:studio)
+                if !testMode{try? Vault.set(Vault.key(replaced),nil)}
             }
             tokens[studio.id]=token
         }

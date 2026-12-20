@@ -27,7 +27,7 @@ struct WorkspaceView:View {
                     Divider()
                 }
                 ZStack {
-                    GeometryReader { proxy in Stage(model:model).frame(width:proxy.size.width,height:proxy.size.height) }.opacity(model.area == .stage ? 1:0).allowsHitTesting(model.area == .stage).accessibilityHidden(model.area != .stage)
+                    GeometryReader { proxy in Stage(model:model).frame(width:proxy.size.width,height:proxy.size.height) }.opacity(model.area == .stage ? 1:0).allowsHitTesting(model.area == .stage).disabled(model.area != .stage).accessibilityHidden(model.area != .stage)
                     switch model.area {
                     case .stage, nil:EmptyView()
                     case .library:LibraryView(model:model)
@@ -227,6 +227,8 @@ struct PreviewTile:View {
                         .font(.system(.caption,design:.monospaced)).padding(6).background(.black.opacity(0.5),in:.rect(cornerRadius:5))
                 }
             }.padding(14)
+                .opacity(model.promptActive ? 0:1)
+                .accessibilityHidden(model.promptActive)
         }.foregroundStyle(.white).clipShape(.rect(cornerRadius:20))
     }
 }

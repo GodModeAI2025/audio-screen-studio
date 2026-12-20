@@ -59,6 +59,12 @@ export async function serve(cfg){
         const who=access.account(token);check(access.enabled(who),403,'Der Plan erlaubt kein eigenes Studio.');
         return send(store.create(await getBody(req),who));
       }
+      if(path==='/v1/seat'&&method==='GET'){
+        // A waiting guest may reopen their own seat without being able to
+        // access the archive, chat or the list of admitted participants.
+        const m=store.member(token,true);
+        return send({room:m.room,member:m.id});
+      }
       const m=store.member(token);
       if(method==='GET'&&path==='/v1/archive')return send(store.takes(m));
       if(method==='POST'&&path==='/v1/act'){
