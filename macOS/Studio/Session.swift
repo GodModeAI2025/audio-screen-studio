@@ -8,7 +8,13 @@ extension StudioModel {
         var studio:Studio,token:String?,invite:String?
         let name=displayName.trimmingCharacters(in:.whitespacesAndNewlines)
         let title=projectTitle.trimmingCharacters(in:.whitespacesAndNewlines)
-        if let existing{
+        if let invitationProblem{throw StudioError(invitationProblem)}
+        // A second click on an invitation must not create another member
+        // before looking up the stored seat. Bind it to this service and room.
+        if let existing=existing ?? invitedStudio{
+            if mode == .join{
+                try checkStudio(existing.id==incoming?.room && existing.origin==incoming?.origin && existing.role != "host","Die Einladung gehört nicht zu diesem Zugang.")
+            }
             studio=existing
             if existing.isRemote{
                 token=try roomKey(existing)

@@ -23,12 +23,18 @@ struct EntryView:View {
                     }
                 }
             }
-            TextField("Dein Name",text:$model.displayName).textFieldStyle(.roundedBorder)
+            if let problem=model.invitationProblem{
+                Label(problem,systemImage:"exclamationmark.triangle").fixedSize(horizontal:false,vertical:true)
+            }else if let saved=model.invitedStudio{
+                Label("Erneut als \(saved.name) beitreten",systemImage:"person.crop.circle.badge.checkmark").fixedSize(horizontal:false,vertical:true)
+            }else{
+                TextField("Dein Name",text:$model.displayName).textFieldStyle(.roundedBorder)
+            }
             Toggle(isOn:$model.accepted) {
                 Text(model.mode == .solo ? "Ich möchte auf diesem Mac aufnehmen.":"Ich stimme der Aufnahme und Übertragung an den angezeigten Dienst und die Leitung zu.")
                     .fixedSize(horizontal:false,vertical:true)
             }.toggleStyle(.checkbox)
-            if !model.rooms.isEmpty{
+            if !model.rooms.isEmpty && model.mode != .join{
                 Menu("Vorhandenes Studio öffnen"){
                     ForEach(model.rooms){s in
                         Button("\(s.title) · \(s.name) · \(s.isRemote ? s.origin:"Lokal")"){model.job{try await model.open(existing:s)}}

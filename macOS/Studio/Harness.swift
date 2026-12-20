@@ -94,8 +94,8 @@ import WebKit
     func run()async{
         do{
             try await wait("Start"){NSApp.windows.contains(where:{$0.isVisible && $0.canBecomeMain})}
-            if CommandLine.arguments.contains("--studio-call-test") {
-                try await conference()
+            if CommandLine.arguments.contains("--studio-call-test") || CommandLine.arguments.contains("--studio-pair-test") {
+                if CommandLine.arguments.contains("--studio-pair-test"){try await pairedStudios()}else{try await conference()}
                 try write("success")
                 // Deliver Quit like an AppKit menu event, outside this Swift
                 // task, so terminateLater can wait for an outstanding export.
@@ -207,6 +207,94 @@ import WebKit
 
 #if DEBUG
 extension StudioHarness {
+    func pairedStudios()async throws{
+        let env=ProcessInfo.processInfo.environment
+        guard let origin=env["TEST_SERVICE"],origin.hasPrefix("http://127.0.0.1:"),let role=env["TEST_PAIR"],root.lastPathComponent==role else{throw StudioError("Lokaler Vergleich fehlt.")}
+        let other=root.deletingLastPathComponent().appendingPathComponent(role=="host" ? "guest":"host")
+        func peer(_ file:String)async throws{
+            try await wait(file){FileManager.default.fileExists(atPath:other.appendingPathComponent(file).path)}
+        }
+        let host=role=="host"
+        model.origin=origin
+        model.preset.resolution="720p"
+        model.preset.rate=host ? 48000:44100
+        model.displayName=host ? "Sina":"Jo"
+        model.projectTitle="Fernstudio"
+        if host{
+            model.mode = .host
+            try await model.verifyAccount(token:env["TEST_KEY"]!)
+            try await model.previewNow()
+            model.accepted=true
+            try await model.open()
+            try await wait("Studio bereit"){model.canStart && !model.invitation.isEmpty}
+            try write("invite.url",model.invitation)
+            try await wait("Gast im Warteraum"){model.liveState?.people?.first{$0.admitted==0} != nil}
+            guard let guest=model.liveState?.people?.first(where:{$0.admitted==0}),let bridge=model.remote else{throw StudioError("Gast fehlt.")}
+            try await bridge.action("admit",["id":guest.id,"role":"producer"])
+        }else{
+            try await peer("invite.url")
+        }
+        var guestID=""
+        for index in 1...2{
+            if host{
+                model.episodeTitle="Folge \(index)"
+                if index==2{
+                    try await peer("zurück")
+                    try checkStudio(!model.canStart && !model.accepted,"Zustimmung wurde wiederverwendet.")
+                    try await model.agree()
+                }
+                try await wait("Alle Stimmen bereit"){model.canStart && model.liveState?.people?.count==2}
+                let people=model.liveState?.people ?? []
+                guard let producing=people.first(where:{$0.role=="producer"})else{throw StudioError("Produktionsrolle fehlt.")}
+                if index==1{guestID=producing.id}
+                try checkStudio(guestID==producing.id,"Neuer Sitz beim Wiederbeitritt.")
+                try await wait("Rückmeldung"){model.liveState?.chat?.last?.text=="Bereit \(index)"}
+                try await model.execute("start")
+            }else{
+                let link=try String(contentsOf:other.appendingPathComponent("invite.url"),encoding:.utf8)
+                guard let url=URL(string:link),url.absoluteString.hasPrefix(origin+"/#invite=")else{throw StudioError("Unpassende Adresse.")}
+                var deep=URLComponents()
+                deep.scheme=index==1 ? "aufnahmestudio":"riversidefm"
+                deep.host="studio";deep.path="/join"
+                deep.queryItems=[URLQueryItem(name:"origin",value:origin)]
+                deep.fragment=url.fragment
+                if index==2{
+                    deep.queryItems=[URLQueryItem(name:"origin",value:"https://anders.invalid")]
+                    model.receiveInvite(deep.url!)
+                    try checkStudio(!model.newStudioValid && model.invitationProblem != nil,"Ein anderer Dienst erhielt den gespeicherten Sitz.")
+                    deep.queryItems=[URLQueryItem(name:"origin",value:origin)]
+                }
+                model.receiveInvite(deep.url!)
+                try checkStudio(!model.preview && !model.accepted && model.mode == .join,"Ungefragte Aufnahme.")
+                try await model.previewNow()
+                model.accepted=true
+                try await model.open()
+                try await wait("Als Produktion zugelassen"){model.ready && model.participant?.role=="producer" && model.participant?.consent==1}
+                if index==2{try write("zurück")}
+                try await model.changeBrand("Staffel \(index)")
+                try await model.send("Bereit \(index)")
+            }
+            try await wait("Aufnahmestart"){model.isRecording}
+            try checkStudio(model.brand=="Staffel \(index)" && model.liveState?.active?.title=="Folge \(index)","Marke oder Folgentitel falsch.")
+            let id=model.recordID!
+            if !host{
+                try await Task.sleep(for:.milliseconds(2200))
+                try await model.execute("stop")
+            }
+            try await wait("Abschluss beider Stimmen"){
+                !model.isRecording && !model.finishing && model.albums[id]?.tracks.count==(host ? 4:2) && (host ? model.completed.contains(id):model.takes.first(where:{$0.id==id})?.acked==true)
+            }
+            try checkStudio(!model.accepted && model.rooms.count==1 && model.takes.count==index,"Projekt oder Zustimmung falsch.")
+            if !host{await model.leave()}
+            print(role,"Folge",index,"abgeschlossen.")
+        }
+        if host{
+            let original=URL(string:model.invitation)!
+            await model.leave()
+            model.receiveInvite(original)
+            try checkStudio(!model.newStudioValid && model.invitationProblem != nil && !model.preview,"Eigene Einladung ließ einen zweiten Platz zu.")
+        }
+    }
     func conference() async throws{
         let env=ProcessInfo.processInfo.environment
         guard let origin=env["TEST_SERVICE"],origin.hasPrefix("http://127.0.0.1:"),let key=env["TEST_KEY"] else{throw StudioError("Lokaler Testdienst fehlt.")}

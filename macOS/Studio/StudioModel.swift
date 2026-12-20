@@ -141,7 +141,18 @@ struct Prompt:Codable,Equatable {
     }
     var accountID:String { "account."+Data(origin.utf8).sha256 }
     var incoming:Invite?{URL(string:invitationText).flatMap{try? Invite($0)}}
+    var invitedStudio:Studio?{
+        guard mode == .join,let incoming else{return nil}
+        return rooms.first{$0.id==incoming.room}
+    }
+    var invitationProblem:String?{
+        guard let studio=invitedStudio else{return nil}
+        if studio.origin != incoming?.origin{return "Diese Einladung verweist auf einen anderen Dienst als das gespeicherte Studio."}
+        if studio.role=="host"{return "Du leitest dieses Studio auf diesem Mac. Wähle „Mit Gästen“ und „Vorhandenes Studio öffnen“."}
+        return nil
+    }
     var newStudioValid:Bool{
+        if invitedStudio != nil{return invitationProblem==nil}
         guard !displayName.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,displayName.count<=48 else{return false}
         if mode == .join{return incoming != nil}
         return !projectTitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && projectTitle.count<=80 && (mode == .solo || plan?.host==true)
@@ -150,7 +161,8 @@ struct Prompt:Codable,Equatable {
         if isRecording {return "Die Spuren werden auf diesem Mac gesichert."}
         if !preview{return "Die Vorschau startet erst mit deiner Freigabe."}
         if !sessionOpen {
-            if displayName.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{return "Gib vor dem Öffnen deinen Namen ein."}
+            if let invitationProblem{return invitationProblem}
+            if invitedStudio==nil && displayName.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{return "Gib vor dem Öffnen deinen Namen ein."}
             if mode == .host && plan?.host != true{return "Verbinde unter Einstellungen deinen Studiodienst."}
             if mode == .join && incoming==nil{return "Füge deinen vollständigen Einladungslink ein."}
             if !accepted{return "Bestätige die Aufnahme, um fortzufahren."}
