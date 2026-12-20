@@ -245,6 +245,9 @@
     .pod :is(h2,h3,p) {margin:0;text-wrap:pretty}
     .pod h2 {font-size:clamp(1.7rem,4vw,2.35rem);letter-spacing:-.04em;line-height:1.16;overflow-wrap:anywhere}
     .pod h3 {font-size:1.13rem;letter-spacing:-.015em;line-height:1.3}
+    #podConfirm {max-width:28rem!important;width:min(28rem,calc(100% - 28px));overflow-wrap:anywhere}
+    #podConfirm .p-tools {justify-content:flex-end}
+    #podResume {margin-bottom:1rem}
     .pod .card {padding:clamp(.95rem,2vw,1.55rem);border-radius:1.25rem;overflow:visible}
     .p-title,.p-between,.p-tools {display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
     .p-title,.p-between {justify-content:space-between}
@@ -476,6 +479,16 @@
     </div>
     <p id="podError" role="alert" hidden></p>
     <button id="podResume" hidden>Ton aktivieren</button>
+    <dialog id="podConfirm" aria-labelledby="podQuestion" aria-describedby="podDetails">
+      <div class="dlg-head"><h3 id="podQuestion"></h3></div>
+      <div class="dlg-body p-stack">
+        <p id="podDetails"></p>
+        <div class="p-tools">
+          <button type="button" id="podNo" autofocus>Abbrechen</button>
+          <button type="button" id="podYes" class="btn-danger"></button>
+        </div>
+      </div>
+    </dialog>
 
     <section id="podLobby" aria-label="Podcast vorbereiten">
       <form class="p-grid" id="podForm">
@@ -1974,6 +1987,22 @@
           try { await fn(event); } catch (e) { trouble(e); }
         };
       }
+      // A blocking window.confirm can suspend WebKit audio, even on Cancel.
+      const promptBox=$("podConfirm");
+      $("podNo").onclick=()=>promptBox.close("cancel");
+      $("podYes").onclick=()=>promptBox.close("accept");
+      function askBefore(heading,details,verb) {
+        if(promptBox.open)return Promise.resolve(false);
+        put("podQuestion",heading);put("podDetails",details);put("podYes",verb);
+        promptBox.returnValue="";
+        return new Promise(resolve=>{
+          promptBox.onclose=()=>{
+            promptBox.onclose=null;
+            resolve(promptBox.returnValue==="accept");
+          };
+          promptBox.showModal();
+        });
+      }
       function title(heading, context) {
         put("podContext", context);
         put("podHeading", heading);
@@ -2100,7 +2129,9 @@
       $("podStart").onclick=action(()=>startTake(room));
       $("podStop").onclick=action(()=>stopHost(room));
       $("podLocalStop").onclick=action(async()=>{
-        if (room && !room.host && confirm("Deine eigene Spur jetzt beenden? Der Host kann die anderen weiter aufnehmen.")) await finishLocal(room,true);
+        const r=room;
+        if(r&&!r.host&&await askBefore("Eigene Aufnahme beenden?","Dein Mikrofon wird ausgeschaltet. Der Host kann die anderen weiter aufnehmen.","Spur beenden")&&r===room&&r.capture)
+          await finishLocal(r,true);
       });
       $("podMark").onclick=action(()=>markChapter(room));
       $("podReconnect").onclick=action(()=>retryLink(room));
@@ -2473,7 +2504,8 @@
         p.rev=next.rev;
       }
       async function removeProject(p) {
-        if(!confirm((p.guest?"Eigene Gastkopie":"Folge mit allen Spuren")+" „"+p.title+"“ von diesem Gerät löschen?"))return;
+        if(!await askBefore(p.guest?"Gastkopie löschen?":"Folge mit allen Spuren löschen?",
+          "„"+p.title+"“ vom "+stamp(p.created)+" wird von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen.","Löschen"))return;
         await tx(["projects","blocks","seals"],"readwrite",t=>{
           const store=t.objectStore("projects"), req=store.get(p.id);
           req.onsuccess=()=>{
@@ -2964,11 +2996,14 @@
           if(!s.self&&r.host&&r.phase==="lobby"){
             const remove=document.createElement("button");
             remove.textContent="Entfernen";remove.setAttribute("aria-label","Entfernen · "+tag);
-            remove.onclick=()=>{
-              if(!confirm(s.name+" aus dem Raum entfernen?"))return;
+            remove.setAttribute("aria-haspopup","dialog");
+            remove.onclick=action(async()=>{
+              if(!await askBefore("Gast entfernen?",tag+" verlässt das Gespräch. Ein erneuter Beitritt erfordert deinen Einlass.","Entfernen"))return;
+              if(room!==r||r.phase!=="lobby"||r.seats.get(s.id)!==s)return;
               if(s.link)deny(r,s.link,"declined");
               else {r.seats.delete(s.id);roster(r)}
-            };
+              $(canStart(r)?"podStart":"podMute").focus();
+            });
             tools.append(remove);
           }
           if(r.stopping){
@@ -3063,7 +3098,7 @@
           phase="Im Warteraum";text="Der Host prüft deine Anfrage. Dein Mikrofon ist für andere noch nicht hörbar.";
         } else if(r.online&&lobby){
           phase="Vorgespräch · keine Aufnahme";
-          text=r.host?(r.waiting.size?"Prüfe die Beitrittsanfragen vor dem Start.":!r.seats.size?"Lade Gäste ein oder starte eine Solofolge.":canStart(r)?"Alle sind bereit. Du kannst die Aufnahme starten.":"Warte auf die Verbindung der Gäste oder entferne getrennte Personen."):
+          text=mic?.ctx.state!=="running"?"Wähle „Ton aktivieren“, bevor die Aufnahme startet.":r.host?(r.waiting.size?"Prüfe die Beitrittsanfragen vor dem Start.":!r.seats.size?"Lade Gäste ein oder starte eine Solofolge.":canStart(r)?"Alle sind bereit. Du kannst die Aufnahme starten.":"Warte auf die Verbindung der Gäste oder entferne getrennte Personen."):
             "Du bist im Raum. Der Host startet die Aufnahme für alle.";
         }
         $("podPhase").classList.toggle("recording",live);
@@ -3447,6 +3482,7 @@
       }
       async function finishLocal(r,early) {
         if(room!==r||r.stopping||!r.capture)return;
+        if(promptBox.open)promptBox.close("cancel");
         r.stopping=true;r.phase="saving";
         const rec=r.capture,m=mic;
         r.endFrames??=Math.max(0,Math.round((now()+r.offset-r.start)*RATE/1000));
@@ -3568,6 +3604,7 @@
         } finally {r.completing=false}
       }
       function disposeRoom(r) {
+        if(promptBox.open)promptBox.close("cancel");
         r.closed=true;
         if(r.prepared)releasePrepared(r).catch(()=>{});
         for(const timer of ["heartbeat","ui","beat","reopen","redial","armTimer"])clearTimeout(r[timer]);
@@ -3580,8 +3617,9 @@
         const r=room;
         if(!r||r.phase==="arming"||r.phase==="canceling"||r.phase==="recording"||exporting)return false;
         if(r.capture&&!r.capture.finished) {showToast("Die lokale Aufnahme wird noch gespeichert.");return false}
-        if(r.capture&&!r.delivered&&!confirm("Noch nicht alle Spuren sind bestätigt. Beim Verlassen stoppt die Übertragung. Die bisherigen Blöcke bleiben lokal abrufbar. Jetzt verlassen?"))return false;
-        if(r.host&&!r.capture&&r.links.size&&!confirm("Raum für alle schließen?"))return false;
+        if(r.capture&&!r.delivered&&!await askBefore("Raum verlassen?","Noch nicht alle Spuren sind bestätigt. Beim Verlassen stoppt die Übertragung. Die bisher gespeicherten Teile bleiben lokal abrufbar.","Raum verlassen"))return false;
+        if(r.host&&!r.capture&&r.links.size&&!await askBefore("Raum für alle schließen?","Das Gespräch endet und der Einladungscode verfällt.","Raum schließen"))return false;
+        if(room!==r||r.closed)return false;
         if(r.project?.live){r.project.live=0;await saveRoom(r).catch(trouble)}
         for(const l of r.links.values()) {
           if(r.host&&r.delivered&&l.seat?.final)send(l,{kind:"received",take:r.take,blocks:l.seat.blocks});
@@ -3645,7 +3683,7 @@
         if(!e||exporting)return false;
         stopPlaying();
         await e.writes;
-        if(e.failed&&!confirm("Die letzten Änderungen wurden nicht gespeichert. Trotzdem schließen?"))return false;
+        if(e.failed&&!await askBefore("Editor schließen?","Die letzten Änderungen wurden nicht gespeichert.","Trotzdem schließen"))return false;
         edit=null;
         view("podLobby");title("Podcast-Studio","Mehrspuraufnahme");await showArchive();
         return true;
@@ -3781,8 +3819,8 @@
       $("podTo").onchange=e=>cut(false,e.target.valueAsNumber*RATE);
       $("podIn").onclick=()=>cut(true,edit.position);
       $("podOut").onclick=()=>cut(false,edit.position);
-      $("podReset").onclick=()=>{
-        if(!edit||!confirm("Ausschnitt, Lautstärken, Stummschaltungen und Versatz zurücksetzen? Texte und Kapitel bleiben erhalten."))return;
+      $("podReset").onclick=async()=>{
+        if(!edit||!await askBefore("Bearbeitung zurücksetzen?","Ausschnitt, Lautstärken, Stummschaltungen und Versatz werden zurückgesetzt. Texte und Kapitel bleiben erhalten.","Zurücksetzen"))return;
         stopPlaying();
         const {p}=edit;
         p.from=0;p.to=p.frames;
@@ -3826,8 +3864,8 @@
             persist(e);
           };
           item.firstElementChild.onclick=()=>{stopPlaying();seek(e,start*RATE)};
-          item.lastElementChild.onclick=()=>{
-            if(!confirm(tag+" löschen?"))return;
+          item.lastElementChild.onclick=async()=>{
+            if(!await askBefore("Zeile löschen?",tag+" wird entfernt. Die Tonspur bleibt erhalten.","Löschen")||!during(e))return;
             const source=track?e.p.lines:e.p.chapters;
             source.splice(source.indexOf(row),1);renderNotes(e);persist(e);
             (list.children[Math.min(i,list.children.length-1)]?.firstElementChild||$("podText")).focus();
@@ -3945,7 +3983,7 @@
             header.getUint16(20,true)!==1||header.getUint16(22,true)!==1||header.getUint32(24,true)!==RATE||
             header.getUint16(34,true)!==16||str(36)!=="data"||header.getUint32(40,true)!==file.size-44||
             file.size<=44||(file.size-44)%2)throw new UserError("Wähle die unveränderte WAV-Gastkopie aus dem Podcast-Studio (Mono, 48 kHz, 16 Bit).");
-        if(!confirm("Die unterbrochene Spur „"+t.name+"“ mit der Gastkopie ergänzen? Die bisherigen Tonblöcke werden nach erfolgreichem Import ersetzt."))return;
+        if(!await askBefore("Gastkopie einsetzen?",tagFor(e.p,t)+" wird nach erfolgreichem Import durch die gewählte WAV ersetzt. Prüfe, ob die Datei zur richtigen Person gehört.","Spur ersetzen")||!during(e))return;
         stopPlaying();
         const key=uid(),old=t.id,p=structuredClone(e.p);
         let committed=false;

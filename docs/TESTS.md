@@ -110,6 +110,7 @@ node tests/podcast-controls.cjs --axe
 node tests/podcast-controls.cjs --mixed --axe
 node tests/podcast-resume.cjs --mixed
 node tests/podcast-faults.cjs
+node tests/podcast-dialogs.cjs --axe
 ```
 
 Die Standardläufe ersetzen die Mikrofone durch erzeugte Signale und die WebSocket-Vermittlung durch einen lokalen Nachrichtenaustausch. Browserprofile, WebRTC, AudioWorklets, IndexedDB und Dateiexporte sind real. Bei der ICE-Verbindungssuche kann das konfigurierte STUN-Ziel kontaktiert werden. `CHROMIUM_PATH` kann auf eine lokale Chrome-Installation zeigen. `PODCAST_OUTPUT` legt den Zielordner für Testdaten fest. Prüfbilder können temporäre Einladungen der Testläufe zeigen und bleiben lokal.
@@ -117,7 +118,8 @@ Die Standardläufe ersetzen die Mikrofone durch erzeugte Signale und die WebSock
 - `podcast.cjs` liest den QR-Code mit einem separaten Decoder und verbindet vier Browserprofile per Link und Code. Der vierte Gast wird abgewiesen. Die Testfrequenzen 381, 611, 891 und 1.121 Hz dienen als vier Stimmen. Das Kopfhörersignal jedes Gasts enthält die drei anderen Frequenzen. Die Aufnahme umfasst eine Stummschaltung, ein Kapitel und mit `--reconnect` einen erzwungenen Verbindungsabbruch.
 - `check-podcast.py` öffnet die heruntergeladene ZIP-Datei, kontrolliert die Prüfsummen, prüft die WAV-Daten und decodiert das MP3 unabhängig mit FFmpeg. Es vergleicht Länge, Trennung der vier Frequenzen, Stille in der stummgeschalteten Spur und beide Gesamtmixe. Zusätzlich werden Wiedergabe, Änderung und Rücknahme von Schnitt, Versatz und Lautstärke, Textexport und Neuladen geprüft.
 - `podcast-controls.cjs` prüft Einwilligung, Tastatur, Mikrofonwechsel, Testton, Einladungsdaten, Ablehnung, Warteraum ohne Ton, gemeinsamen Neustart nach Countdown-Abbruch und den Editor. Die Zwischenablage und das Teilen des Systems werden simuliert. Mit `--axe` werden zwölf Ansichten in zwei Größen und Farbschemata pro Lauf geprüft. Das ist keine vollständige Prüfung mit assistiven Geräten.
-- `podcast-resume.cjs` trennt die Verbindung unmittelbar vor dem Stopp. Es vergleicht die bestätigte Gastspur mit der WAV-Kopie, prüft eine vorzeitig beendete Aufnahme, einen ungültigen Import, die wiederhergestellte Datei nach Neuladen und die Löschung der zugehörigen Datensätze.
+- `podcast-dialogs.cjs` prüft mit Chrome und WebKit, dass Einlass, Abbrechen über Schaltfläche und Escape sowie das Entfernen eines Gastes die Tonverarbeitung erhalten. Nach dem Entfernen wird der Pegel der heruntergeladenen Solospur gemessen. Mit `--live` trennt der Test zusätzlich den öffentlichen Vermittlungskanal, betätigt **Erneut verbinden** und prüft den Beitritt mit demselben Code. Der Test zum Exportabbruch löst die Abbruchschaltfläche programmgesteuert aus, bevor die kurze WAV fertig ist.
+- `podcast-resume.cjs` trennt die Verbindung unmittelbar vor dem Stopp. Es prüft fortlaufende Tonblöcke bei offener Rückfrage zum Beenden und vergleicht die bestätigte Gastspur mit der WAV-Kopie, prüft eine vorzeitig beendete Aufnahme, einen ungültigen Import, die wiederhergestellte Datei nach Neuladen und die Löschung der zugehörigen Datensätze.
 - `podcast-faults.cjs` prüft einen falschen Code, verweigerte Mikrofonfreigabe, ungültige TURN-Konfiguration und eine simulierte Browserquote. Erzeugte Schreibfehler betreffen die Projektanlage, den ersten Tonblock, spätere Blöcke und die Abschlussdaten. Vorhandenes Audio muss als Teilaufnahme exportierbar bleiben.
 
 ### Optionale Verbindungs- und Langzeitprüfungen
