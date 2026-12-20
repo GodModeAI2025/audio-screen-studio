@@ -162,7 +162,7 @@ extension StudioModel {
             status=t.interrupted ? "Teilaufnahme gesichert":(online ? "Lokal gesichert · Empfang prüfen":"Lokal gesichert")
             if !t.note.isEmpty{lastFailure=t.note}
             try refreshFiles()
-            if !online{await assemble(id)}
+            if !online{Task{await self.assemble(id)}}
         }catch{present(error)}
     }
     func deviceLost(_ why:String)async{

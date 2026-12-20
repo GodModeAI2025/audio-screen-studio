@@ -1,0 +1,255 @@
+#if DEBUG
+import AppIntents
+import AppKit
+import AVFoundation
+import Foundation
+import WebKit
+
+/// Runs in the built app, with its own journal and a synthetic microphone/camera.
+/// Access through the two explicit Debug-only switches in Tests/desktop.mjs.
+@MainActor final class StudioHarness {
+    let model:StudioModel
+    let root:URL
+    init(_ model:StudioModel){self.model=model;root=model.journal.root}
+    func write(_ name:String,_ text:String="ok")throws{
+        try Data(text.utf8).write(to:root.appendingPathComponent(name),options:.atomic)
+    }
+    func wait(_ what:String,_ condition:()->Bool)async throws {
+        for _ in 0..<650 {
+            if condition(){return}
+            try await Task.sleep(for:.milliseconds(25))
+        }
+        throw StudioError(what+" · "+model.status+" · "+model.lastFailure+" · ready \(model.ready) approved \(model.accepted) consent \(model.participant?.consent ?? -1) host \(model.host) invite \(!model.invitation.isEmpty)")
+    }
+    func flag(_ file:String)async throws{
+        try await wait(file){FileManager.default.fileExists(atPath:self.root.appendingPathComponent(file).path)}
+    }
+    func screenshot(_ name:String,sheet:Bool=false)async throws{
+        try await Task.sleep(for:.milliseconds(380))
+        guard let window=NSApp.windows.first(where:{$0.isVisible && $0.canBecomeMain && $0.contentView != nil}),
+              let view=(sheet ? window.attachedSheet:window)?.contentView else{throw StudioError("Fenster fehlt · "+name)}
+        view.layoutSubtreeIfNeeded()
+        let frame=view.bounds
+        if model.area == .stage && !sheet{
+            try checkStudio(frame.contains(model.controlBounds),"Bedienung abgeschnitten · "+name)
+        }
+        guard let rep=view.bitmapImageRepForCachingDisplay(in:frame) else{throw StudioError("Bild fehlt.")}
+        view.cacheDisplay(in:frame,to:rep)
+        let surface=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:rep.pixelsWide,pixelsHigh:rep.pixelsHigh,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+        let canvas=NSGraphicsContext(bitmapImageRep:surface)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current=canvas
+        let box=CGRect(x:0,y:0,width:rep.pixelsWide,height:rep.pixelsHigh)
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {NSColor.windowBackgroundColor.setFill();box.fill()}
+        if let cg=rep.cgImage{canvas.cgContext.draw(cg,in:box)}
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data=surface.representation(using:.png,properties:[:])else{throw StudioError("PNG fehlt.")}
+        try data.write(to:root.appendingPathComponent(name+".png"))
+    }
+    func editor(_ t:Take)async throws{
+        let dir=try model.journal.directory(t)
+        model.currentTake=t
+        func find(_ v:NSView)->WKWebView?{
+            if let web=v as? WKWebView, web.url?.lastPathComponent=="index.html", !web.isLoading{return web}
+            for child in v.subviews{if let w=find(child){return w}}
+            return nil
+        }
+        var editor:WKWebView?
+        try await wait("Editor"){
+            for w in NSApp.windows{
+                if let v=w.contentView,let web=find(v){editor=web;return true}
+            }
+            return false
+        }
+        guard let editor else{throw StudioError("Keine Verbindung zum Schnittfenster.")}
+        try await screenshot("schnitt",sheet:true)
+        func cuts()->[URL]{((try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil)) ?? []).filter{$0.lastPathComponent.hasPrefix("Schnitt · ")}}
+        _=try await editor.evaluateJavaScript("window.webkit.messageHandlers.edit.postMessage({session:'falsch',action:'export',start:0,end:0.2}); true")
+        try await Task.sleep(for:.milliseconds(100))
+        try checkStudio(cuts().isEmpty,"Unbekannter Auftrag wurde akzeptiert.")
+        let accepted=try await editor.evaluateJavaScript("""
+          (()=>{const a=document.querySelector('#start'), b=document.querySelector('#end');
+          a.value='0.1';b.value='0.4';a.dispatchEvent(new Event('input'));
+          const cut=document.querySelector('#cut');if(cut.disabled)return false;cut.click();return true})()
+          """)
+        try checkStudio(accepted as? Bool==true,"Export deaktiviert.")
+        try await wait("Schnittdatei"){cuts().count==1}
+        let pcm=try AVAudioFile(forReading:cuts()[0])
+        try checkStudio(pcm.length==14_400,"Schnitt hat nicht genau 14.400 Samples.")
+        model.currentTake=nil
+    }
+    func run()async{
+        do{
+            try await wait("Start"){NSApp.windows.contains(where:{$0.isVisible && $0.canBecomeMain})}
+            if CommandLine.arguments.contains("--studio-call-test") {
+                try await conference()
+                try write("success")
+                NSApp.terminate(nil)
+                return
+            }
+            try await Task.sleep(for:.milliseconds(720))
+            try await screenshot("start")
+            guard let win=NSApp.windows.first(where:{$0.isVisible && $0.canBecomeMain})else{throw StudioError("Fenster fehlt.")}
+            let original=win.frame
+            win.appearance=NSAppearance(named:.aqua)
+            win.setContentSize(NSSize(width:1030,height:706))
+            try await screenshot("klein")
+            win.setFrame(original,display:true)
+            win.appearance=NSAppearance(named:.darkAqua)
+            let link=URL(string:"aufnahmestudio://studio/join?origin=http%3A%2F%2F127.0.0.1%3A8787#invite="+UUID().uuidString.lowercased()+"."+String(repeating:"z",count:43))!
+            model.receiveInvite(link)
+            try checkStudio(!model.preview && !model.accepted && model.incoming != nil && model.mode == .join,"Einladung darf nur vorausfüllen.")
+            model.mode = .solo;model.invitationText=""
+            model.displayName="Studio Mainz"
+            model.projectTitle="Stadtgespräche"
+            model.episodeTitle="Wege ins Grüne"
+            model.preset.branding="PER SPEKTIVE"
+            model.preset.resolution="720p"
+            model.prompt.script="Willkommen bei Stadtgespräche.\n\nHeute geht es um die Frage, wie grün eine Stadt sein kann.\n\nWas verändert sich, wenn aus Asphalt ein Garten wird?"
+            model.prompt.title=model.episodeTitle
+            try await model.previewNow()
+            model.accepted=true
+            try await model.open()
+            try write("locked")
+            try await flag("release")
+            model.allowControl=true
+            try write("ready")
+            try await wait("CLI-Start"){model.isRecording}
+            let first=model.recordID!
+            model.promptActive=true
+            try await screenshot("aufnahme")
+            model.recordingScreen=true
+            for i in 0..<5{try model.engine.testScreen(i);try await Task.sleep(for:.milliseconds(50))}
+            await model.stopSharing()
+            try await Task.sleep(for:.milliseconds(100))
+            model.recordingScreen=true
+            for i in 10..<15{try model.engine.testScreen(i);try await Task.sleep(for:.milliseconds(50))}
+            await model.stopSharing()
+            model.promptActive=false
+            try write("shares")
+            try await wait("CLI-Stopp"){!model.isRecording && !model.finishing && model.albums[first]?.tracks.count==3}
+            let parts=try model.journal.parts(first)
+            try checkStudio(parts.filter{$0.track == .screen}.count>=2,"Zweite Bildschirmfreigabe fehlt.")
+            try checkStudio(!model.allowControl && !model.accepted,"Freigabe ist noch aktiv.")
+            try await flag("intents")
+            try await model.agree()
+            model.allowControl=true
+            let time=ticksUs()
+            _=try await ToggleStudioIntent().perform()
+            let a=(ticksUs()-time)/1000
+            try checkStudio(model.isRecording,"Start über AppIntent fehlgeschlagen.")
+            try await Task.sleep(for:.milliseconds(300))
+            let time2=ticksUs()
+            _=try await MuteStudioIntent().perform()
+            let b=(ticksUs()-time2)/1000
+            try checkStudio(model.muted,"Mikrofon nicht stumm.")
+            try await Task.sleep(for:.milliseconds(320))
+            let time3=ticksUs()
+            _=try await StopStudioIntent().perform()
+            let c=(ticksUs()-time3)/1000
+            try checkStudio(!model.isRecording,"Stopp über AppIntent fehlgeschlagen.")
+            try write("timings.json","[\(a),\(b),\(c)]")
+            model.area = .library
+            try await screenshot("bibliothek")
+            try await editor(model.journal.take(first))
+            model.area = .planner
+            try await screenshot("ablauf")
+            model.area = .settings
+            try await screenshot("einstellungen")
+            try checkStudio(model.lastFailure.isEmpty,model.lastFailure)
+            await model.leave()
+            try write("success")
+            NSApp.terminate(nil)
+        }catch{
+            try? write("failure",error.localizedDescription)
+            FileHandle.standardError.write(Data("Harness · \(error.localizedDescription)\n".utf8))
+            exit(1)
+        }
+    }
+}
+#endif
+
+#if DEBUG
+extension StudioHarness {
+    func conference() async throws{
+        let env=ProcessInfo.processInfo.environment
+        guard let origin=env["TEST_SERVICE"],origin.hasPrefix("http://127.0.0.1:"),let key=env["TEST_KEY"] else{throw StudioError("Lokaler Testdienst fehlt.")}
+        model.origin=origin
+        try await model.verifyAccount(token:key)
+        model.mode = .host
+        model.displayName="Studio"
+        model.projectTitle="Gespräch"
+        model.episodeTitle="Zwei Perspektiven"
+        model.preset.resolution="720p"
+        model.prompt.script="Nur beim Host sichtbares Manuskript."
+        try await model.previewNow()
+        model.accepted=true
+        try await model.open()
+        try await wait("Am Dienst anmelden"){model.canStart && !model.invitation.isEmpty}
+        try write("invite.url",model.invitation)
+        try await wait("Warteraum"){model.liveState?.people?.first(where:{$0.admitted==0}) != nil}
+        guard let guest=model.liveState?.people?.first(where:{$0.admitted==0}),let bridge=model.remote else{throw StudioError("Gast fehlt.")}
+        try await bridge.action("admit",["id":guest.id,"role":"guest"])
+        try await wait("Zustimmung"){model.canStart && model.liveState?.people?.count==2}
+        func verifyMedia(_ tracks:[String])async throws{
+            for pass in 0..<120{
+                if pass==15 {
+                    let result=try await bridge.web.evaluateJavaScript("(()=>{const b=document.getElementById('listen'); if(b.hidden)return false;b.click();return true})()")
+                    print("Wiedergabe mit Bedienelement angefordert",result as? Bool ?? false)
+                }
+                let times=try await bridge.web.evaluateJavaScript("Object.fromEntries([...document.querySelectorAll('#grid audio,#grid video')].filter(el=>el.readyState>1&&(el.tagName==='AUDIO'||el.videoWidth>0)).map(e=>[e.dataset.track,e.currentTime]))") as? [String:Double] ?? [:]
+                if tracks.allSatisfy({(times[$0] ?? 0)>0.1}) {return}
+                try await Task.sleep(for:.milliseconds(100))
+            }
+            let media=try await bridge.web.evaluateJavaScript("JSON.stringify([document.visibilityState,document.getElementById('listen').hidden,...[...document.querySelectorAll('#grid audio,#grid video')].map(e=>[e.dataset.track,e.readyState,e.currentTime,e.paused,e.srcObject?.getTracks()[0]?.muted])])") as? String ?? "?"
+            throw StudioError("Kein Empfang im Mac-Fenster · "+tracks.joined(separator:", ")+" · "+model.status+" · "+model.lastFailure+" · "+media+" · "+String(describing:bridge.web.frame))
+        }
+        try await verifyMedia(["audio","video"])
+        try await model.execute("start")
+        guard let id=model.recordID else{throw StudioError("Keine laufende Aufnahme.")}
+        try await model.send("Start aus dem Mac-Studio")
+        try await wait("Chat"){model.liveState?.chat?.contains(where:{$0.text=="Hallo aus dem Browser"})==true}
+        model.preset.layout="Fokus"
+        model.promptActive=true
+        try await verifyMedia(["audio","video","screen"])
+        model.promptActive=false
+        model.preset.layout="Raster"
+        try write("broadcast")
+        for _ in 0..<1300 {
+            if FileManager.default.fileExists(atPath:root.appendingPathComponent("finish").path){break}
+            try checkStudio(model.recordID==id,"Die Aufnahme wurde unerwartet unterbrochen. "+model.lastFailure)
+            try await Task.sleep(for:.milliseconds(100))
+        }
+        try await flag("finish")
+        try await wait("Wiederverbinden"){model.ready && model.recordID==id}
+        try await verifyMedia(["audio","video"])
+        try await model.execute("stop")
+        for _ in 0..<600{
+            if model.completed.contains(id),model.albums[id]?.tracks.count==5{break}
+            try await Task.sleep(for:.milliseconds(100))
+        }
+        guard let album=model.albums[id],album.tracks.count==5,model.completed.contains(id) else{
+            throw StudioError("Unvollständige Übertragung. "+model.transportMessage+" · "+model.status+" · "+model.lastFailure)
+        }
+        let take=try model.journal.take(id)
+        try checkStudio(take.acked && take.pending==0 && !take.interrupted && album.note.isEmpty,"Quittung fehlt.")
+        let dir=try model.journal.directory(take)
+        var info=[[String:String]]()
+        for track in album.tracks {
+            let path=dir.appendingPathComponent(track.file)
+            let asset=AVURLAsset(url:path)
+            let duration=try await asset.load(.duration).seconds
+            let playable=try await asset.load(.isPlayable)
+            let type:AVMediaType=track.lane == .audio ? .audio:.video
+            let actual=try await asset.loadTracks(withMediaType:type)
+            info.append(["lane":track.lane.rawValue,"source":track.member==guest.id ? "browser":"mac",
+                         "ext":path.pathExtension,"duration":String(duration),"playable":String(playable && !actual.isEmpty)])
+        }
+        try JSONEncoder().encode(info).write(to:root.appendingPathComponent("times.json"),options:.atomic)
+        try checkStudio(info.allSatisfy{$0["playable"]=="true"},"Eine Spur lässt sich nicht im Mac-Editor öffnen.")
+        await model.leave()
+        let reopened=try Journal(root)
+        try checkStudio(try reopened.read("album."+id,as:Album.self)?.tracks.count==5,"Das Projekt ließ sich nicht wieder öffnen.")
+    }
+}
+#endif

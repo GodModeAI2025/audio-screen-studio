@@ -3,6 +3,18 @@ import CryptoKit
 import SwiftUI
 import WebKit
 
+private struct StudioPlayer:NSViewRepresentable {
+    let player:AVPlayer?
+    func makeNSView(context:Context)->AVPlayerView{
+        let view=AVPlayerView()
+        view.controlsStyle = .inline
+        view.player=player
+        return view
+    }
+    func updateNSView(_ view:AVPlayerView, context:Context){if view.player !== player {view.player=player}}
+    static func dismantleNSView(_ view:AVPlayerView,coordinator:()){view.player?.pause();view.player=nil}
+}
+
 struct EditorView:View {
     let model:StudioModel,take:Take
     @Environment(\.dismiss) private var dismiss
@@ -26,9 +38,10 @@ struct EditorView:View {
                 Button("Fertig"){dismiss()}.keyboardShortcut(.cancelAction).disabled(exporting)
             }
             Picker("Spur",selection:$selected){
+                if selected.isEmpty{Text("Spur laden …").tag("")}
                 ForEach(items){t in Text(t.name+" · "+t.lane.label+" · "+String(t.member.prefix(6))).tag(t.id)}
             }.disabled(exporting)
-            VideoPlayer(player:player).frame(minHeight:245).clipShape(.rect(cornerRadius:12))
+            StudioPlayer(player:player).frame(minHeight:245).clipShape(.rect(cornerRadius:12))
             if duration>0,let source{
                 EditControls(seconds:duration,perform:{op,start,end in try await edit(source:source,op:op,start:start,end:end)})
                     .frame(height:164).id(source)

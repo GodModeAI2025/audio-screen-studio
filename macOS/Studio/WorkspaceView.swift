@@ -5,7 +5,7 @@ struct WorkspaceView:View {
     @Bindable var model:StudioModel
     var body:some View {
         NavigationSplitView {
-            StudioSidebar(model:model).navigationSplitViewColumnWidth(min:170,ideal:188,max:232)
+            StudioSidebar(model:model).frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(nsColor:.windowBackgroundColor)).navigationSplitViewColumnWidth(min:170,ideal:188,max:232)
         } detail: {
             VStack(spacing:0){
                 if model.isRecording && model.area != .stage{
@@ -27,7 +27,7 @@ struct WorkspaceView:View {
                     Divider()
                 }
                 ZStack {
-                    Stage(model:model).opacity(model.area == .stage ? 1:0).allowsHitTesting(model.area == .stage).accessibilityHidden(model.area != .stage)
+                    GeometryReader { proxy in Stage(model:model).frame(width:proxy.size.width,height:proxy.size.height) }.opacity(model.area == .stage ? 1:0).allowsHitTesting(model.area == .stage).accessibilityHidden(model.area != .stage)
                     switch model.area {
                     case .stage, nil:EmptyView()
                     case .library:LibraryView(model:model)
@@ -36,6 +36,7 @@ struct WorkspaceView:View {
                     }
                 }
             }
+            .background(Color(nsColor:.windowBackgroundColor))
             .navigationTitle(model.area?.rawValue ?? "Studio")
             .toolbar{
                 ToolbarItemGroup(placement:.primaryAction){
@@ -71,11 +72,23 @@ struct StudioSidebar:View {
                     Text("Podcast & Video").font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(.horizontal,15).padding(.vertical,17)
-            List(selection:$model.area){
+            VStack(spacing:4) {
                 ForEach(Area.allCases){tab in
-                    Label(tab.rawValue,systemImage:tab.icon).padding(.vertical,4).tag(tab)
+                    let selected=model.area==tab
+                    Button{model.area=tab}label:{
+                        HStack(spacing:9){
+                            Image(systemName:tab.icon).frame(width:22).foregroundStyle(selected ? Color.primary:Color.accentColor)
+                            Text(tab.rawValue)
+                            Spacer()
+                        }.fontWeight(selected ? .semibold:.regular)
+                        .padding(.horizontal,10).frame(height:35)
+                        .contentShape(.rect)
+                        .background(selected ? Color.accentColor.opacity(0.20):Color.clear,in:.rect(cornerRadius:10))
+                    }.buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected:[])
+                    .disabled(tab == .planner && !model.flags.contains("planner"))
                 }
-            }.listStyle(.sidebar)
+            }.padding(.horizontal,10)
             Spacer()
             if !model.transportMessage.isEmpty{
                 Label("Übertragung wartet",systemImage:"arrow.triangle.2.circlepath").font(.callout)
@@ -111,7 +124,7 @@ struct Stage:View {
                             .onChange(of:model.preset.layout){_,value in model.remote?.mode(value=="Fokus")}
                     }
                 }
-                ZStack{
+                Color.clear.overlay {
                     VStack(spacing:10){
                         PreviewTile(model:model).frame(maxWidth:.infinity,maxHeight:.infinity)
                         if let call=model.remote {
@@ -120,10 +133,18 @@ struct Stage:View {
                         }
                     }
                     if model.promptActive{PrompterView(model:model)}
-                }.frame(maxHeight:.infinity)
+                }.frame(minHeight:180,maxHeight:.infinity)
                 InputMeter(monitor:model.monitor,muted:model.muted,active:model.preview)
                 Controls(model:model)
+                    .fixedSize(horizontal:false,vertical:true)
+                    .layoutPriority(2)
+                    #if DEBUG
+                    .onGeometryChange(for:CGRect.self){$0.frame(in:.global)} action:{rect in
+                        if model.testMode{model.controlBounds=rect}
+                    }
+                    #endif
             }.padding(23)
+
             Divider()
             ScrollView {
                 VStack(alignment:.leading,spacing:17){

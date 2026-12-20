@@ -27,6 +27,11 @@ struct StudioState:Decodable {
         config.mediaTypesRequiringUserActionForPlayback=[]
         config.websiteDataStore = .nonPersistent()
         config.preferences.isElementFullscreenEnabled=true
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["STUDIO_TEST_ROOT"] != nil || ProcessInfo.processInfo.environment["TEST_SERVICE"] != nil {
+            config.userContentController.addUserScript(WKUserScript(source:"new MutationObserver(()=>document.querySelectorAll('audio').forEach(el=>{el.muted=true})).observe(document,{subtree:true,childList:true})",injectionTime:.atDocumentStart,forMainFrameOnly:true))
+        }
+        #endif
         config.userContentController.add(self,name:"studio")
         web=WKWebView(frame:.zero,configuration:config)
         web.navigationDelegate=self

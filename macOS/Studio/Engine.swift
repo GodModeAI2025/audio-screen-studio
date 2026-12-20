@@ -21,6 +21,10 @@ private final class ImageLane:@unchecked Sendable {
         queue.sync{
             failed=false;started=epoch
             writer=VideoWriter(journal:store,take:id,member:room.member,lane:lane)
+            if let lastStill,lane == .screen {
+                do{try writer?.push(lastStill,us:0)}
+                catch{failed=true;problem(error.localizedDescription)}
+            }
         }
     }
     func accept(_ pixels:CVPixelBuffer,_ when:Int64){
@@ -48,9 +52,10 @@ private final class ImageLane:@unchecked Sendable {
             }
         }
     }
-    func finish(_ stamp:Int64,forget:Bool=false)throws {
+    func finish(_ stamp:Int64,stopShare:Bool=false)throws {
         try queue.sync{
-            defer {writer=nil;if forget{lastStill=nil}}
+            // End this segment, preserving the take and its timebase for a subsequent share.
+            defer {if stopShare{lastStill=nil}else{writer=nil}}
             if let writer,let lastStill,lane == .screen,stamp>started,!failed{
                 try writer.push(lastStill,us:stamp-started)
             }
@@ -210,7 +215,7 @@ final class StudioEngine:@unchecked Sendable {
     func unshare()async throws{
         let old=screen;screen=nil
         try await old?.stop()
-        try displayLane.finish(ticksUs(),forget:true)
+        try displayLane.finish(ticksUs(),stopShare:true)
     }
     func close()async{
         if queue.sync(execute:{current != nil}){_ = try? stop(note:"Sitzung beendet.")}
@@ -226,7 +231,7 @@ final class StudioEngine:@unchecked Sendable {
     #if DEBUG
     func testInput(preset:Preset){
         queue.sync{
-            isTesting=true;rate=preset.rate;expectVideo=preset.hasVideo;preview=true;broken=false
+            isTesting=true;rate=preset.rate;expectVideo=preset.hasVideo;preview=true;broken=false;muted=false
             let t=DispatchSource.makeTimerSource(queue:queue)
             var slot=0
             t.schedule(deadline:.now(),repeating:.milliseconds(20))

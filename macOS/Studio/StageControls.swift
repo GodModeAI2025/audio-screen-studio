@@ -8,11 +8,10 @@ struct EntryView:View {
             Text("Teilnahme").font(.headline)
             Picker("Modus",selection:$model.mode){
                 ForEach(Mode.allCases){m in Text(m.rawValue).tag(m)}
-            }.labelsHidden().pickerStyle(.segmented).onChange(of:model.mode){_,_ in model.accepted=false}
+            }.labelsHidden().pickerStyle(.segmented)
             if model.mode == .join {
                 TextField("Einladungslink",text:$model.invitationText)
                     .textFieldStyle(.roundedBorder)
-                    .onChange(of:model.invitationText){_,_ in model.accepted=false}
                 if let link=model.incoming{Text(link.origin).font(.callout).textSelection(.enabled)}
                 else{Text("Füge den vollständigen Link der Leitung ein.").font(.callout).foregroundStyle(.secondary)}
             }else{

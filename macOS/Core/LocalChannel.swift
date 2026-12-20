@@ -15,7 +15,13 @@ enum LocalChannel {
         return withUnsafePointer(to:&addr){$0.withMemoryRebound(to:sockaddr.self,capacity:1){fn($0,length)}}
     }
     static func directory()throws->URL{
-        let dir=URL(fileURLWithPath:"/tmp/aufnahmestudio-\(getuid())",isDirectory:true)
+        var suffix=""
+        #if DEBUG
+        if let location=ProcessInfo.processInfo.environment["STUDIO_TEST_ROOT"],location.contains("studio-"),location.hasPrefix("/") {
+            suffix="-"+Data(location.utf8).sha256.prefix(10)
+        }
+        #endif
+        let dir=URL(fileURLWithPath:"/tmp/aufnahmestudio-\(getuid())\(suffix)",isDirectory:true)
         if mkdir(dir.path,0o700) != 0 && errno != EEXIST{throw StudioError("Privates Steuerverzeichnis fehlt.")}
         var info=stat()
         try checkStudio(lstat(dir.path,&info)==0 && (info.st_mode&S_IFMT)==S_IFDIR && info.st_uid==getuid() && (info.st_mode&0o077)==0,"Ungültiges Steuerverzeichnis.")

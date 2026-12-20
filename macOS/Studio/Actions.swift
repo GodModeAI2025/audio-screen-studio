@@ -2,8 +2,9 @@ import AppIntents
 import AppKit
 import Foundation
 
-struct CommandIssue:Error,CustomLocalizedStringResourceConvertible {
+struct CommandIssue:LocalizedError,CustomLocalizedStringResourceConvertible {
     let details:String
+    var errorDescription:String?{details}
     var localizedStringResource: LocalizedStringResource { "Studio meldet \(details)" }
 }
 extension StudioModel {

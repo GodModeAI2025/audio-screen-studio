@@ -47,13 +47,16 @@ struct Prompt:Codable,Equatable {
     @ObservationIgnored var testMode=false
     @ObservationIgnored var lease:NSObjectProtocol?
     @ObservationIgnored var rendering=Set<String>()
+    #if DEBUG
+    @ObservationIgnored var controlBounds=CGRect.zero
+    #endif
     var currentStudio:Studio?
     var rooms=[Studio]()
     var takes=[Take]()
     var albums=[String:Album]()
     var completed=Set<String>()
     var area:Area? = .stage
-    var mode:Mode = .solo
+    var mode:Mode = .solo {didSet{if mode != oldValue && !sessionOpen{accepted=false}}}
     var projectTitle="Meine erste Folge"
     var displayName=""
     var episodeTitle=""
@@ -64,8 +67,8 @@ struct Prompt:Codable,Equatable {
     var monitor=Monitor()
     var remote:CallBridge?
     var invitation=""
-    var invitationText=""
-    var origin="http://127.0.0.1:8787"
+    var invitationText="" {didSet{if invitationText != oldValue && !sessionOpen{accepted=false}}}
+    var origin="http://127.0.0.1:8787" {didSet{if origin != oldValue && !sessionOpen && mode == .host{accepted=false}}}
     var accessInput=""
     var plan:Plan?
     var liveState:StudioState?
@@ -175,6 +178,12 @@ struct Prompt:Codable,Equatable {
     func begin(){
         guard !hasStarted else{return}
         hasStarted=true
+        #if DEBUG
+        if testMode {
+            NSApp.setActivationPolicy(.accessory)
+            Task{await StudioHarness(self).run()}
+        }
+        #endif
         for event in [AVCaptureDevice.wasConnectedNotification,AVCaptureDevice.wasDisconnectedNotification, .AVAudioEngineConfigurationChange] {
             observers.append(NotificationCenter.default.addObserver(forName:event,object:nil,queue:.main){[weak self] note in
                 let removed=(note.object as? AVCaptureDevice)?.uniqueID
@@ -208,6 +217,7 @@ struct Prompt:Codable,Equatable {
         if let lease {ProcessInfo.processInfo.endActivity(lease)}
     }
     func refreshDevices(){
+        if testMode{return}
         microphones=Devices.microphones();cameras=Devices.cameras()
     }
     func refreshFiles()throws{

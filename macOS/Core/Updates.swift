@@ -38,11 +38,15 @@ struct UpdateFeed:Sendable {
         try checkStudio((reply as? HTTPURLResponse)?.statusCode==200,"Aktualisierungsdienst nicht erreichbar.")
         return try inspect(data)
     }
+    static func verify(_ data:Data,matches d:Description)throws{
+        try checkStudio(data.count==d.size && data.sha256==d.sha256,"Die Datei passt nicht zur signierten Freigabe.")
+    }
     func fetch(_ d:Description,to out:URL)async throws{
         let (source,reply)=try await Service.session.download(from:d.url)
         defer{try? FileManager.default.removeItem(at:source)}
         let data=try Data(contentsOf:source,options:.mappedIfSafe)
-        try checkStudio((reply as? HTTPURLResponse)?.statusCode==200 && data.count==d.size && data.sha256==d.sha256,"Die Datei passt nicht zur signierten Freigabe.")
+        try checkStudio((reply as? HTTPURLResponse)?.statusCode==200,"Download nicht verfügbar.")
+        try Self.verify(data,matches:d)
         try data.write(to:out,options:[.withoutOverwriting])
     }
 }

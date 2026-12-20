@@ -103,7 +103,7 @@ struct Invite:Sendable {
         guard fields.count==2,UUID(uuidString:String(fields[0])) != nil,
               fields[1].count==43,fields[1].allSatisfy({$0.isASCII && ($0.isLetter || $0.isNumber || $0=="-" || $0=="_")})else{throw StudioError("Unvollständige Einladung.")}
         room=String(fields[0]);secret=String(fields[1]);c.fragment=nil
-        if ["aufnahmestudio","riversidefm"].contains(c.scheme),c.host=="studio",c.path=="/join",let base=c.queryItems?.first(where:{$0.name=="origin"})?.value {
+        if ["aufnahmestudio","aufnahmestudio-fm","riversidefm"].contains(c.scheme),c.host=="studio",c.path=="/join",let base=c.queryItems?.first(where:{$0.name=="origin"})?.value {
             origin=try Service.validate(base).absoluteString
         }else{
             origin=try Service.validate(c.string ?? "").absoluteString

@@ -103,6 +103,14 @@ enum MediaExport {
         try await exporter.export(to:out,as:.mov)
     }
     static func extract(_ source:URL,from:Double,until:Double,to destination:URL)async throws {
+        let folder=destination.deletingLastPathComponent()
+        let temporary=folder.appendingPathComponent(".cut-"+UUID().uuidString+"."+destination.pathExtension)
+        defer {try? fm.removeItem(at:temporary)}
+        try await encodeRange(source,from:from,until:until,to:temporary)
+        // Publish only after the writer is closed and never replace an existing edit.
+        try fm.moveItem(at:temporary,to:destination)
+    }
+    private static func encodeRange(_ source:URL,from:Double,until:Double,to destination:URL)async throws{
         let asset=AVURLAsset(url:source)
         let seconds=try await asset.load(.duration).seconds
         try checkStudio(from.isFinite && until.isFinite && from>=0 && until>from && until<=seconds+0.001,"Schnittpunkte liegen außerhalb der Spur.")

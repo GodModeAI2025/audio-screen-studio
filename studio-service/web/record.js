@@ -56,7 +56,7 @@ export class Recorder {
     const t=this.live;
     if(!t||this.streams.has(name))return;
     if(t.parts[name])throw Error('Diese Spur ist bereits beendet. Starte dafür eine neue Aufnahme.');
-    const formats=name==='audio'?['audio/webm;codecs=opus','audio/mp4']:['video/webm;codecs=vp8','video/mp4'];
+    const formats=name==='audio'?['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus']:['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8'];
     const mimeType=formats.find(x=>MediaRecorder.isTypeSupported(x));
     if(!mimeType)throw Error('Dieses Aufnahmeformat fehlt im Browser. Öffne den Link in einem aktuellen Browser.');
     const rec=new MediaRecorder(new MediaStream([track]),{mimeType,...(name==='audio'?{audioBitsPerSecond:192000}:{videoBitsPerSecond:7000000})});
