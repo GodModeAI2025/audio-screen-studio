@@ -7,6 +7,7 @@ struct StudioState:Decodable {
     let people:[Person]?
     let chat:[ChatLine]?
     let flags:[String]?
+    let branding:String?
     struct Active:Decodable{let id:String,title:String,start:Int64}
     struct ChatLine:Decodable,Identifiable {let id:Int,name:String,text:String,sent:Int64}
 }
@@ -17,6 +18,7 @@ struct StudioState:Decodable {
     var onStatus:((String,String)->Void)?
     private var opened=false
     private var muted=false
+    private var spotlight=false
     private var loading:(String,String)?
     private var loaded=false
     private var inFlight=Set<Lane>()
@@ -52,7 +54,7 @@ struct StudioState:Decodable {
         guard message.frameInfo.isMainFrame,message.webView===web, message.frameInfo.request.url?.standardizedFileURL==file.standardizedFileURL,
               let info=message.body as? [String:Any],let event=info["event"] as? String else{return}
         switch event{
-        case "loaded":loaded=true; boot()
+        case "loaded":loaded=true; mode(spotlight);boot()
         case "status":
             if let v=info["data"] as? [String:String],let kind=v["kind"],let detail=v["message"]{onStatus?(kind,detail)}
         case "state":
@@ -90,7 +92,7 @@ struct StudioState:Decodable {
             }
         }
     }
-    func mode(_ spotlight:Bool){if loaded{web.evaluateJavaScript(spotlight ? "bridge.layout(true)":"bridge.layout(false)")}}
+    func mode(_ spotlight:Bool){self.spotlight=spotlight;if loaded{web.evaluateJavaScript(spotlight ? "bridge.layout(true)":"bridge.layout(false)")}}
     func mute(_ silent:Bool){
         muted=silent
         if opened{web.evaluateJavaScript(silent ? "bridge.mute(true)":"bridge.mute(false)")}

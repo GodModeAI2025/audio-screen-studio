@@ -13,6 +13,7 @@ export class Line {
     this.wait=new Map();
     this.viewers=new Map();
     this.pubs=new Map();
+    this.publishing=new Map();
     this.serial=0;
     this.attempts=0;
     this.finished=false;
@@ -100,7 +101,7 @@ export class Line {
     this.wait.clear();
     this.send?.close();this.recv?.close();
     this.send=this.recv=this.boot=null;
-    this.pubs.clear();
+    this.pubs.clear();this.publishing.clear();
     for(const key of this.viewers.keys())this.remove(key);
   }
   stop(){
@@ -155,12 +156,27 @@ export class Line {
     else if(this.send)await this.publish(name,track);
   }
   async publish(name,track){
-    if(this.pubs.has(name)||track.readyState==='ended')return;
+    if(this.pubs.has(name)||track.readyState==='ended'||!this.send)return;
+    const inFlight=this.publishing.get(name);
+    if(inFlight)return inFlight;
     const send=this.send;
+    const request=this.attach(send,name,track);
+    this.publishing.set(name,request);
+    try{await request}
+    catch(error){if(this.send===send)throw error}
+    finally{if(this.publishing.get(name)===request)this.publishing.delete(name)}
+  }
+  async attach(send,name,track){
     const producer=await send.produce({track,appData:{track:name},stopTracks:false,...(name==='audio'?{}:{encodings:[{maxBitrate:name==='screen'?1800000:1200000}]})});
-    if(this.send!==send)return;
-    if(!this.inputs.has(name)){producer.close();await this.rpc('unpublish',{id:producer.id});return}
-    this.pubs.set(name,producer);
+    // A feed can be stopped or replaced while mediasoup negotiates it.
+    while(this.send===send){
+      const current=this.inputs.get(name);
+      if(!current||current.readyState==='ended'){producer.close();await this.rpc('unpublish',{id:producer.id});return}
+      if(current===track){this.pubs.set(name,producer);return}
+      await producer.replaceTrack({track:current});
+      track=current;
+    }
+    producer.close();
   }
   async consume(info,socket){
     if(this.viewers.has(info.id)||!this.recv)return;

@@ -32,7 +32,7 @@ struct EntryView:View {
                 Menu("Vorhandenes Studio öffnen"){
                     ForEach(model.rooms){s in
                         Button("\(s.title) · \(s.name) · \(s.isRemote ? s.origin:"Lokal")"){model.job{try await model.open(existing:s)}}
-                            .disabled(s.isRemote != (model.mode != .solo) || (s.isRemote && model.mode == .join && model.incoming?.room != s.id) || (s.isRemote && model.mode == .host && (s.origin != model.origin || s.role != "host")))
+                            .disabled(s.isRemote != (model.mode != .solo) || (s.isRemote && model.mode == .join && (model.incoming?.room != s.id || model.incoming?.origin != s.origin || s.role=="host")) || (s.isRemote && model.mode == .host && (s.origin != model.origin || s.role != "host")))
                     }
                 }.disabled(!model.preview || !model.accepted || model.busy)
                 .help("Wähle die passende Teilnahme, starte die Vorschau und bestätige die Aufnahme.")
@@ -43,6 +43,9 @@ struct EntryView:View {
 }
 struct Presets:View {
     @Bindable var model:StudioModel
+    @State private var draft=""
+    @State private var removing:String?
+    @State private var storing=false
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             HStack{
@@ -50,6 +53,33 @@ struct Presets:View {
                 Spacer()
                 Button("Geräte aktualisieren",systemImage:"arrow.clockwise"){model.refreshDevices()}
                     .labelStyle(.iconOnly).buttonStyle(.borderless).help("Geräteliste neu laden")
+            }
+            Menu("Gerätevorlagen"){
+                Button("Podcast · nur Ton"){model.preset=Preset(resolution:"audio")}
+                Button("Videogespräch · 720p"){model.preset=Preset(resolution:"720p")}
+                Button("Studio · 1080p"){model.preset=Preset()}
+                let names=model.presets.keys.sorted{$0.localizedStandardCompare($1) == .orderedAscending}
+                if !names.isEmpty{
+                    Section("Meine Vorlagen"){
+                        ForEach(names,id:\.self){name in Button(name){if let value=model.presets[name]{model.preset=value}}}
+                    }
+                    Menu("Vorlage entfernen …"){
+                        ForEach(names,id:\.self){name in Button(name){removing=name}}
+                    }
+                }
+                Divider()
+                Button("Als Vorlage sichern …"){draft="";storing=true}
+            }
+            .disabled(model.busy || model.preview)
+            .alert("Vorlage sichern",isPresented:$storing){
+                TextField("Name",text:$draft)
+                Button("Abbrechen",role:.cancel){}
+                Button("Sichern"){do{try model.savePreset(draft)}catch{model.present(error)}}
+                    .disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }message:{Text("Speichert Geräte, Qualität, Ansicht und Studiomarke. Mithören bleibt beim Laden aus.")}
+            .confirmationDialog("Vorlage „\(removing ?? "")“ entfernen?",isPresented:Binding(get:{removing != nil},set:{if !$0{removing=nil}}),titleVisibility:.visible,presenting:removing){name in
+                Button("Vorlage entfernen",role:.destructive){do{try model.removePreset(name)}catch{model.present(error)}}
+                Button("Abbrechen",role:.cancel){}
             }
             Group{
                 Picker("Mikrofon",selection:$model.preset.mic){
@@ -70,6 +100,12 @@ struct Presets:View {
                         Text("Systemstandard").tag("")
                         ForEach(model.cameras){d in Text(d.name).tag(d.id)}
                         if !model.preset.camera.isEmpty && !model.cameras.contains(where:{$0.id==model.preset.camera}){Text("Getrennt").tag(model.preset.camera)}
+                    }
+                }
+                if model.mode != .solo{
+                    Picker("Ansicht",selection:$model.preset.layout){
+                        Text("Raster").tag("Raster")
+                        Text("Fokus").tag("Fokus")
                     }
                 }
                 Toggle("Mithören mit Kopfhörern",isOn:$model.preset.monitor).toggleStyle(.checkbox)
@@ -130,11 +166,28 @@ struct SessionView:View{
     @Bindable var model:StudioModel
     @State private var draft=""
     @State private var copied=false
+    @State private var showBrand=false
+    @State private var studioBrand=""
     var body:some View{
         VStack(alignment:.leading,spacing:12){
             Text("Sitzung").font(.headline)
             if model.host{
                 TextField("Titel der Folge",text:$model.episodeTitle).textFieldStyle(.roundedBorder).disabled(model.isRecording)
+            }
+            if model.canBrand{
+                Button("Studiomarke ändern …",systemImage:"tag"){
+                    studioBrand=model.brand; showBrand=true
+                }.disabled(model.busy || (model.online && !model.ready))
+                .alert("Studiomarke",isPresented:$showBrand){
+                    TextField("Name oder Kürzel",text:$studioBrand)
+                    Button("Abbrechen",role:.cancel){}
+                    Button("Übernehmen"){
+                        let text=studioBrand
+                        model.job{try await model.changeBrand(text)}
+                    }.disabled(studioBrand.utf16.count>36)
+                }message:{
+                    Text("Bis zu 36 Zeichen. Die Marke ist im Studio für alle sichtbar. Leere das Feld, um sie auszublenden. Die Originalspuren bleiben unverändert.")
+                }
             }
             if model.online{
                 if model.host{
@@ -176,7 +229,7 @@ struct SessionView:View{
                 Button("Systemstandard"){model.job{try await model.changeMic("")}}
                 ForEach(model.microphones){d in Button(d.name){model.job{try await model.changeMic(d.id)}}}
             }.disabled(model.testMode || model.busy)
-            Button("Skript bearbeiten",systemImage:"text.alignleft"){model.area = .planner}
+            Button("Skript bearbeiten",systemImage:"text.alignleft"){model.area = .planner}.disabled(!model.flags.contains("planner"))
             if let t=model.takes.first(where:{$0.id==model.recordID}){
                 Label("\(t.total) Abschnitte lokal",systemImage:"internaldrive")
                 if model.online {Text("\(t.sent) bestätigt · \(t.pending) offen").font(.callout).foregroundStyle(.secondary)}
@@ -196,6 +249,7 @@ struct ParticipantRow:View{
             HStack{
                 Image(systemName:person.role=="host" ? "person.crop.circle.badge.checkmark":"person.crop.circle")
                 Text(person.name).bold().lineLimit(1)
+                if person.role=="producer"{Text("Produktion").font(.caption)}
                 Spacer()
                 Text(person.admitted==0 ? "Wartet":person.online != true ? "Getrennt":person.mediaReady != true ? "Verbindet …":person.consent==1 ? "Bereit":"Offen").font(.caption)
             }

@@ -50,3 +50,9 @@ ul{list-style:none;padding:0;margin:0}
 li{padding-block:.6rem;justify-content:space-between;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #downloads a{display:inline-block;margin:.75rem}
 @media(max-width:800px){#room,#lobby{grid-template-columns:1fr}#enter{margin:0}main{padding-top:.2rem}header,footer{padding-block:1rem}#preview{margin-bottom:.1rem}}
+#brand{border-inline-start:3px solid var(--brand);padding-inline-start:12px;font-weight:650;overflow-wrap:anywhere}
+#production{margin-block:18px}
+#production button{margin-top:8px}
+#recovery{background:var(--panel);border:1px solid var(--line);border-radius:1rem;margin:1rem 0;padding:1rem;display:grid;gap:.65rem}
+#rescued a{margin-right:1rem}
+footer a{display:inline-flex;gap:.45rem;align-items:center;min-height:44px}

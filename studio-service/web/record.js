@@ -27,30 +27,38 @@ const get=(name,k)=>txn(name,'readonly',s=>s.get(k));
 const hash=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
 
 export class Recorder {
-  constructor(member,api,status){
+  constructor(member,api,status,recovery=null){
+    this.recovery=recovery;
     this.member=member;this.api=api;this.status=status;this.streams=new Map();
     this.queue=Promise.resolve();this.live=null;
   }
+  static async history(){
+    return txn('takes','readonly',s=>s.getAll());
+  }
   async restore(){
-    await db();
-    const list=await txn('takes','readonly',s=>s.getAll());
+    const list=await Recorder.history();
     this.own=list.filter(t=>t.member===this.member);
     for(const t of this.own){
       if(!t.closed){
         // A reload cannot recreate frames that were never delivered by MediaRecorder.
-        t.interrupted=true;t.closed=true;
+        t.interrupted=true;t.closed=true;t.stopPending=true;
         await save('takes',t);
       }
     }
-    await this.flush();
+    if(this.own.some(t=>!t.complete))void this.flush();
+    else this.describe();
   }
   async begin(active,sources,delta=0){
     if(this.live||this.own.some(t=>t.id===active.id))return;
-    const t={key:this.member+'.'+active.id,id:active.id,member:this.member,started:performance.now(),
+    const t={key:this.member+'.'+active.id,id:active.id,member:this.member,created:Date.now(),recovery:this.recovery,started:performance.now(),
       parts:{},closed:false,complete:false,interrupted:false,delta:Math.max(0,delta)};
     await save('takes',t);
     this.live=t;this.own.push(t);
-    for(const [name,track] of sources)this.capture(name,track);
+    try{
+      for(const [name,track] of sources)this.capture(name,track);
+    }catch(error){
+      await this.stop(true);throw error
+    }
   }
   capture(name,track){
     const t=this.live;
@@ -59,7 +67,7 @@ export class Recorder {
     const formats=name==='audio'?['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus']:['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8'];
     const mimeType=formats.find(x=>MediaRecorder.isTypeSupported(x));
     if(!mimeType)throw Error('Dieses Aufnahmeformat fehlt im Browser. Öffne den Link in einem aktuellen Browser.');
-    const rec=new MediaRecorder(new MediaStream([track]),{mimeType,...(name==='audio'?{audioBitsPerSecond:192000}:{videoBitsPerSecond:7000000})});
+    const rec=new MediaRecorder(new MediaStream([track]),{mimeType,...(name==='audio'?{audioBitsPerSecond:192000}:{videoBitsPerSecond:7000000,videoKeyFrameIntervalDuration:900})});
     const p=t.parts[name]={n:0,bytes:0,sent:0,end:Math.round((performance.now()-t.started+t.delta)*1000),
       format:mimeType.includes('webm')?(name==='audio'?'weba':'webm'):(name==='audio'?'m4a':'mp4')};
     let stopped;
@@ -89,7 +97,8 @@ export class Recorder {
     };
     rec.onstop=()=>{this.streams.delete(name);stopped()};
     rec.onerror=()=>{t.interrupted=true;this.status('Aufnahmefehler bei '+name+'.','fatal')};
-    rec.start(1000);
+    try{rec.start(1000)}
+    catch(error){this.streams.delete(name);delete t.parts[name];stopped();throw error}
   }
   async stopLane(name){
     const s=this.streams.get(name);
@@ -102,7 +111,7 @@ export class Recorder {
     this.live=null;
     await Promise.all([...this.streams.keys()].map(k=>this.stopLane(k)));
     await this.queue;
-    t.closed=true;t.interrupted||=interrupted;
+    t.closed=true;t.interrupted||=interrupted;t.stopPending=!!t.interrupted;
     await save('takes',t);
     void this.flush();
   }
@@ -112,6 +121,12 @@ export class Recorder {
     try{
       for(const t of this.own){
         if(t.complete)continue;
+        if(t.stopPending){
+          const record=await this.api('takes/'+t.id);
+          if(record.stop===null)await this.api('act',{op:'stop',take:t.id});
+          t.stopPending=false;
+          await save('takes',t);
+        }
         for(const [name,p] of Object.entries(t.parts)){
           while(p.sent<p.n){
             const part=await get('parts',[t.key,name,p.sent]);
@@ -126,8 +141,8 @@ export class Recorder {
         if(t.closed&&(all.length||t.interrupted)&&all.every(([,p])=>p.n===p.sent)){
           const r=await this.api('finish/'+t.id,{tracks:all.map(([track,p])=>({track,n:p.n,bytes:p.bytes})),interrupted:t.interrupted});
           if(!r.complete)throw Error('Abschluss noch offen.');
-          t.complete=true;
-          await save('takes',t);
+          t.complete=true;delete t.recovery;
+          try{await save('takes',t)}catch(error){t.complete=false;throw error}
         }
       }
       this.describe();
@@ -135,7 +150,7 @@ export class Recorder {
     finally{this.busy=false}
   }
   describe(){
-    const t=this.own.at(-1);
+    const t=this.own.find(t=>!t.complete)??this.own.at(-1);
     if(!t)return;
     const num=key=>Object.values(t.parts).reduce((a,p)=>a+p[key],0);
     this.status((t.interrupted?'Unterbrochen · ':'')+(t.complete?'Empfang bestätigt':num('sent')+' von '+num('n')+' Abschnitten bestätigt'));

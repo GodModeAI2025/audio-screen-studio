@@ -8,7 +8,7 @@ struct PrompterView:View {
             HStack{
                 Label("Nur für dich",systemImage:"eye.slash.fill").fontWeight(.medium)
                 Spacer()
-                Button("Skript bearbeiten"){model.area = .planner;model.scrolling=false}
+                Button("Skript bearbeiten"){model.area = .planner;model.scrolling=false}.disabled(!model.flags.contains("planner"))
                 Button("Schließen",systemImage:"xmark"){model.promptActive=false;model.scrolling=false}.labelStyle(.iconOnly)
             }
             if model.prompt.script.isEmpty{

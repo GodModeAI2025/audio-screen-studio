@@ -74,9 +74,38 @@ extension StudioModel {
                 syncState(state)
             }
             bridge.mute(muted)
+            bridge.mode(preset.layout=="Fokus")
             bridge.connect(origin:studio.origin,token:token)
         }
         try refreshFiles()
+    }
+    func savePreset(_ raw:String)throws{
+        let name=raw.trimmingCharacters(in:.whitespacesAndNewlines)
+        try checkStudio(!preview && !name.isEmpty && name.count<=40,"Gib der Vorlage einen Namen mit bis zu 40 Zeichen.")
+        try checkStudio(!presets.keys.contains(where:{$0.localizedCaseInsensitiveCompare(name) == .orderedSame}),"Dieser Name ist bereits vergeben.")
+        var next=presets
+        var item=preset
+        item.monitor=false
+        next[name]=item
+        try journal.save("presets",next)
+        presets=next
+    }
+    func removePreset(_ name:String)throws{
+        var next=presets
+        next.removeValue(forKey:name)
+        try journal.save("presets",next)
+        presets=next
+    }
+    func changeBrand(_ raw:String)async throws{
+        let text=raw.trimmingCharacters(in:.whitespacesAndNewlines)
+        try checkStudio(sessionOpen && canBrand && text.utf16.count<=36,"Die Studiomarke darf höchstens 36 Zeichen umfassen.")
+        if online{
+            guard let remote else{throw StudioError("Keine Verbindung.")}
+            try await remote.action("brand",["label":text])
+        }else{
+            preset.branding=text
+            try journal.save("preset",preset)
+        }
     }
     func roomKey(_ room:Studio)throws->String{
         if let token=tokens[room.id]{return token}

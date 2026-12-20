@@ -118,7 +118,15 @@ import WebKit
             model.displayName="Studio Mainz"
             model.projectTitle="Stadtgespräche"
             model.episodeTitle="Wege ins Grüne"
-            model.preset.branding="PER SPEKTIVE"
+            model.preset.branding="PERSPEKTIVE"
+            model.preset.monitor=true
+            model.preset.layout="Fokus"
+            try model.savePreset("Gespräch")
+            let restored=try Journal(root).read("presets",as:[String:Preset].self)
+            try checkStudio(restored?["Gespräch"]?.monitor==false && restored?["Gespräch"]?.layout=="Fokus" && restored?["Gespräch"]?.branding=="PERSPEKTIVE","Gespeicherte Vorlage fehlerhaft.")
+            try model.removePreset("Gespräch")
+            try checkStudio(try Journal(root).read("presets",as:[String:Preset].self)?.isEmpty==true,"Vorlage wurde nicht entfernt.")
+            model.preset.monitor=false
             model.preset.resolution="720p"
             model.prompt.script="Willkommen bei Stadtgespräche.\n\nHeute geht es um die Frage, wie grün eine Stadt sein kann.\n\nWas verändert sich, wenn aus Asphalt ein Garten wird?"
             model.prompt.title=model.episodeTitle
@@ -249,13 +257,37 @@ extension StudioHarness {
             try await flag("finish")
             throw StudioError("Die sehr frühe Unterbrechung wurde nicht ausgeführt.")
         }
+        try await model.changeBrand("Klangbild")
+        try checkStudio(model.brand=="Klangbild","Aktuelle Marke fehlt.")
         try await model.send("Start aus dem Mac-Studio")
         try await wait("Chat"){model.liveState?.chat?.contains(where:{$0.text=="Hallo aus dem Browser"})==true}
         model.preset.layout="Fokus"
         model.promptActive=true
         try await verifyMedia(["audio","video","screen"])
+        let pixels=try await bridge.web.evaluateJavaScript("""
+        (()=>{
+          const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
+          frame.width=32;frame.height=18;
+          for(const [kind,color] of [['video',[22,129,68]],['screen',[48,85,124]]]){
+            const el=document.querySelector('video[data-track="'+kind+'"]')
+            const rect=el.getBoundingClientRect()
+            if(!el||rect.width<80||rect.height<60)return false
+            ctx.drawImage(el,0,0,frame.width,frame.height)
+            const p=ctx.getImageData(3,1,1,1).data
+            if(!color.every((v,i)=>Math.abs(p[i]-v)<18))return false
+          }
+          return true
+        })()
+        """)
+        try checkStudio(pixels as? Bool==true,"Kamera- oder Bildschirmbild hat die falsche Testfarbe.")
+        try checkStudio(model.lastFailure.isEmpty,model.lastFailure)
+        let focus=try await bridge.web.evaluateJavaScript("document.getElementById('grid').classList.contains('spotlight')")
+        try checkStudio(focus as? Bool==true,"Fokusansicht nicht aktiv.")
         model.promptActive=false
         model.preset.layout="Raster"
+        try await screenshot("gespraech")
+        let grid=try await bridge.web.evaluateJavaScript("!document.getElementById('grid').classList.contains('spotlight')")
+        try checkStudio(grid as? Bool==true,"Raster nicht aktiv.")
         try write("broadcast")
         for _ in 0..<1300 {
             if FileManager.default.fileExists(atPath:root.appendingPathComponent("finish").path){break}

@@ -144,6 +144,12 @@ export class Archive {
         this.run('UPDATE members SET consent=0 WHERE room=?',m.room);
         return {take:room.active,stop};
       }
+      case 'brand': {
+        check((host||m.role==='producer')&&canHost,403,'Nur Leitung und Produktion dürfen die Studiomarke ändern.');
+        const label=a.label===''?'':clean(a.label,36);
+        this.run('UPDATE rooms SET branding=? WHERE id=?',label,m.room);
+        break;
+      }
       case 'chat': {
         const text=clean(a.text,800);
         this.run('INSERT INTO messages(room,name,text,sent) VALUES(?,?,?,?)',m.room,m.name,text,Date.now());

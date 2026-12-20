@@ -58,6 +58,8 @@ test('Lokaler Testanbieter, PKCE-Übergabe, Nonce, erlaubter Plan, Abmeldung und
   assert.deepEqual(host.flags,['editor','planner'])
   const payload={name:'Nia',title:'Aufnahme'}
   await req('rooms',payload,guest.token,403)
+  await req('logout',{},guest.token)
+  await req('account',null,guest.token,401)
   const room=await req('rooms',payload,host.token)
   await app.close();app=undefined
   app=await serve({...options,hosts:[]})

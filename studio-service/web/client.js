@@ -1,10 +1,12 @@
 import {Line} from './line.js';
 import {grid} from './grid.js';
 import {Recorder} from './record.js';
+import {keepForUpload,recoverSeat,holdSeat} from './recovery.js';
 
 const $=id=>document.getElementById(id);
-let stream,share,line,seat,state,rec,joined=false,ready=false,origin=location.origin;
+let stream,share,line,seat,state,rec,joined=false,ready=false,origin=location.origin,unlock;
 let updates=Promise.resolve(),previousChat=-1,previousRoster='',began;
+let repair,releaseRepair;const copies=[];
 const sources=new Map(),urls=[];
 const match=/^#invite=([a-f0-9-]{36})\.([a-zA-Z0-9_-]{43})$/.exec(location.hash);
 const guest=!!match,identity='aufnahmestudio.'+(guest?match[1]:'owner');
@@ -40,6 +42,8 @@ if(guest){
   $('intro').textContent='Prüfe zuerst dein Bild und deinen Ton. Die Leitung lässt dich anschließend ein.';
   $('mac').hidden=false;
   $('mac').href='aufnahmestudio://studio/join?origin='+encodeURIComponent(origin)+location.hash;
+  $('privacy').textContent+=' Bei ausstehender Übertragung kannst du in diesem Browser mit demselben Link fortfahren.';
+  offerRecovery().catch(err);
 }
 action('check',async()=>{
   if(stream){
@@ -67,6 +71,8 @@ action('check',async()=>{
 function actions(){
   const mine=state?.people?.find(p=>p.id===state.me);
   const host=mine?.role==='host',admitted=!!mine;
+  $('production').hidden=!mine||!['host','producer'].includes(mine.role);
+  $('production').querySelector('button').disabled=!ready;
   $('record').hidden=!host||!!state?.active;
   $('record').disabled=!ready||!state?.people?.filter(p=>p.admitted).every(p=>p.consent&&p.online&&p.mediaReady);
   $('stop').hidden=!rec?.live&&!state?.active;
@@ -83,6 +89,11 @@ function actions(){
 async function snapshot(s){
   state=s;
   $('episode').textContent=s.title;
+  $('brand').textContent=s.branding||'';
+  $('brand').hidden=!s.branding;
+  const mine=s.people?.find(p=>p.id===s.me);
+  $('role').textContent=mine?.role==='producer'?'Produktion':mine?.role==='host'?'Leitung':s.waiting?'Warteraum':'Gast';
+  if(document.activeElement!==$('label')&&!$('label').dataset.changed)$('label').value=s.branding||'';
   if(s.waiting){actions();return}
   const fingerprint=JSON.stringify(s.people);
   if(previousRoster!==fingerprint){
@@ -90,7 +101,7 @@ async function snapshot(s){
     $('people').replaceChildren(...s.people.map(p=>{
       const li=document.createElement('li');
       const status=!p.admitted?'wartet':!p.online?'getrennt':!p.mediaReady?'verbindet Medien …':p.consent?'bereit':'noch keine Zustimmung';
-      li.textContent=p.name+' · '+status;
+      li.textContent=p.name+(p.role==='producer'?' · Produktion':'')+' · '+status;
       if(!p.admitted){
         const button=document.createElement('button');button.textContent='Einlassen';
         button.setAttribute('aria-label',p.name+' einlassen');
@@ -136,12 +147,14 @@ action('enter',async()=>{
       try{await api('archive',null,{},known.token)}catch{known=null}
     }else known=null;
     seat=known||await (guest?api('join',{room:match[1],invite:match[2],name}):api('rooms',{title:$('title').value,name}, {},$('secret').value.trim()));
+    unlock=await holdSeat(seat.member);
+    const recovery=guest?await keepForUpload(seat.room,seat.member,match[2],seat.token):null;
     sessionStorage.setItem(identity,JSON.stringify({...seat,name}));
     $('secret').value='';
     rec=new Recorder(seat.member,api,(message,kind)=>{
       $('saved').textContent=message;actions();
       if(kind==='fatal')void stopSession().catch(err);
-    });
+    },recovery);
     await rec.restore();
     joined=true;
     line=new Line({origin,token:seat.token,status:notice,
@@ -151,7 +164,8 @@ action('enter',async()=>{
     $('lobby').hidden=true;$('room').hidden=false;$('role').textContent=guest?'Gast':'Leitung';
     if(seat.invite){$('inviteArea').hidden=false;$('invite').value=origin+'/#invite='+seat.room+'.'+seat.invite}
     line.open();
-  }finally{$('join').disabled=false}
+  }catch(error){unlock?.();unlock=null;throw error}
+  finally{$('join').disabled=false}
 },'submit');
 action('copy',async()=>{await navigator.clipboard.writeText($('invite').value);$('copy').textContent='Kopiert'});
 action('record',()=>line.act('start'));
@@ -190,22 +204,32 @@ action('share',async()=>{
   }catch(e){await endShare();throw e}
   actions();
 });
+$('label').addEventListener('input',()=>{$('label').dataset.changed='yes'});
+action('production',async()=>{
+  const text=$('label').value.trim();
+  await line.act('brand',{label:text});
+  if($('label').value.trim()===text){
+    delete $('label').dataset.changed;
+    $('label').value=text;
+  }
+},'submit');
 action('send',async()=>{await line.act('chat',{text:$('text').value});$('text').value=''},'submit');
-action('backup',async()=>{
-  for(const url of urls)URL.revokeObjectURL(url);
-  $('downloads').replaceChildren();
-  for(const t of rec.own.filter(t=>t.closed)){
-    for(const [name,blob] of await rec.copies(t)){
+async function addCopies(recorder,target,links){
+  for(const url of links)URL.revokeObjectURL(url);
+  links.length=0;target.replaceChildren();
+  for(const t of recorder.own.filter(t=>t.closed)){
+    for(const [name,blob] of await recorder.copies(t)){
       const a=document.createElement('a');
-      a.href=URL.createObjectURL(blob);urls.push(a.href);
-      a.download=t.id.slice(0,8)+'-'+name;a.textContent=a.download;$('downloads').append(a);
+      a.href=URL.createObjectURL(blob);links.push(a.href);
+      a.download=t.id.slice(0,8)+'-'+name;a.textContent=a.download;target.append(a);
     }
   }
-});
+}
+action('backup',()=>addCopies(rec,$('downloads'),urls));
 action('leave',()=>{
   if(rec.live)return;
   if(rec.own.some(t=>!t.complete)&&!confirm('Es sind noch Abschnitte offen. Wirklich verlassen?'))return;
-  line.stop();stopDevices();if(!rec.own.some(t=>!t.complete))sessionStorage.removeItem(identity);
+  line.stop();stopDevices();unlock?.();if(!rec.own.some(t=>!t.complete))sessionStorage.removeItem(identity);
   location.reload();
 });
 setInterval(()=>{
@@ -215,3 +239,37 @@ setInterval(()=>{
 window.addEventListener('beforeunload',event=>{
   if(rec?.own?.some(t=>!t.complete)){event.preventDefault();event.returnValue=true}
 });
+async function offerRecovery(){
+  for(const t of await Recorder.history()){
+    if(!await recoverSeat(t,match[1],match[2]))continue
+    $('recovery').hidden=false
+    $('recover').onclick=async()=>{
+      $('recover').disabled=true
+      $('recovered').textContent='Prüfe die gespeicherten Abschnitte …'
+      try{
+        const token=await recoverSeat(t,match[1],match[2])
+        if(!token)throw Error('Das ist eine andere Einladung.')
+        releaseRepair=await holdSeat(t.member)
+        const scoped=(route,body,headers)=>api(route,body,headers,token)
+        const prepared=new Recorder(t.member,scoped,message=>{
+          $('recovered').textContent=message
+          if(prepared.own.every(x=>x.complete)){
+            releaseRepair?.()
+            repair=releaseRepair=null
+            $('recover').hidden=true
+          }
+        })
+        await prepared.restore()
+        repair=prepared.own.every(x=>x.complete)?null:prepared
+        await addCopies(prepared,$('rescued'),copies)
+      }catch(error){
+        releaseRepair?.()
+        repair=releaseRepair=null
+        $('recover').disabled=false
+        $('recovered').textContent=error.message
+      }
+    }
+    return
+  }
+}
+setInterval(()=>repair?.flush().catch(err),1800)

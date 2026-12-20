@@ -171,9 +171,10 @@ export async function makeSFU(server,store,access,cfg){
     ws.on('message',raw=>{
       chain=chain.then(async()=>{
         if(ws.readyState!==1)return;
-        let id;
+        let id,operation;
         try{
           const msg=JSON.parse(raw);
+          operation=msg.op;
           id=msg.id;check(Number.isSafeInteger(id)&&msg.data&&typeof msg.data==='object');
           if(!link){
             check(msg.op==='auth',401);
@@ -188,6 +189,7 @@ export async function makeSFU(server,store,access,cfg){
             send(ws,{id,result:await rpc(link,msg.op,msg.data)});
           }
         }catch(e){
+          cfg.onRefusal?.(operation,e.status||400);
           send(ws,{id,error:e instanceof Fault?e.message:'Verbindung konnte nicht hergestellt werden.',code:e.status||400});
           if(!link)ws.close(4003);
         }

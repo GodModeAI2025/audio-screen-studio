@@ -44,6 +44,7 @@ struct Prompt:Codable,Equatable {
     @ObservationIgnored var savedState:String=""
     @ObservationIgnored var captureLock=false
     @ObservationIgnored var credential=""
+    @ObservationIgnored private var accountRevision=0
     @ObservationIgnored var testMode=false
     @ObservationIgnored var lease:NSObjectProtocol?
     @ObservationIgnored var rendering=Set<String>()
@@ -62,6 +63,15 @@ struct Prompt:Codable,Equatable {
     var displayName=""
     var episodeTitle=""
     var preset=Preset()
+    var presets=[String:Preset]()
+    var brand:String{online ? liveState?.branding ?? "":preset.branding}
+    var canBrand:Bool{host || participant?.role=="producer"}
+    var connectionLabel:String{
+        if !preview{return "Privat"}
+        if !online{return "Lokal"}
+        if liveState?.waiting==true{return "Warteraum"}
+        return ready ? "Live":"Verbindet …"
+    }
     var microphones=[DeviceChoice]()
     var cameras=[DeviceChoice]()
     var chosenMicrophone=""
@@ -145,6 +155,7 @@ struct Prompt:Codable,Equatable {
         #endif
         try journal.repair()
         preset=try journal.read("preset",as:Preset.self) ?? Preset()
+        presets=try journal.read("presets",as:[String:Preset].self) ?? [:]
         preset.monitor=false
         origin=try journal.read("service",as:String.self) ?? origin
         displayName=try journal.read("name",as:String.self) ?? ""
@@ -210,7 +221,6 @@ struct Prompt:Codable,Equatable {
         if !testMode {
             tasks.append(Task{[weak self] in
                 guard let self,let saved=try? Vault.get(accountID) else{return}
-                credential=saved
                 try? await verifyAccount(token:saved)
             })
         }
@@ -253,11 +263,15 @@ struct Prompt:Codable,Equatable {
         }
     }
     func changeOrigin(){
+        accountRevision+=1
         credential="";plan=nil;accessInput=""
     }
     func verifyAccount(token:String)async throws{
+        accountRevision+=1
+        let revision=accountRevision
         let service=try Service(origin,token:token)
         let profile:Plan=try await service.get("account")
+        guard revision==accountRevision else{throw CancellationError()}
         let canonical=service.origin.absoluteString
         try checkStudio(canonical == (try Service.validate(origin)).absoluteString,"Die Adresse hat sich geändert.")
         origin=canonical
@@ -272,9 +286,12 @@ struct Prompt:Codable,Equatable {
         guard let value=try? String(contentsOf:key,encoding:.utf8) else{throw StudioError("Lokalen Dienst zuerst mit „Studio-Dienst starten“ öffnen.")}
         try await verifyAccount(token:value.trimmingCharacters(in:.whitespacesAndNewlines))
     }
-    func logout()throws{
+    func logout()async throws{
+        let service=try Service(origin,token:credential)
         if !testMode{try Vault.set(accountID,nil)}
         changeOrigin()
+        do{let _: [String:Bool]=try await service.post("logout",[:])}
+        catch{throw StudioError("Auf dem Mac abgemeldet. Der Dienst war nicht erreichbar. Eine SSO-Sitzung kann bis zu ihrem Ablauf noch gültig sein.")}
     }
     func receiveInvite(_ url:URL){
         do{

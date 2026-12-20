@@ -24,6 +24,8 @@ options.transportProbe=(t,role)=>{
     console.log(role,t.appData.direction,'RTP',stats.rtpBytesSent,stats.rtpBytesReceived,stats.iceSelectedTuple?.localAddress?.includes(':')?'IPv6':'IPv4')
   },3200).unref()})
 }
+const refused=[]
+options.onRefusal=(op,code)=>{console.log('Studio-Dienst lehnt Kommando ab',op,code);refused.push(op)}
 let server=await serve(options)
 options.port=Number(new URL(server.url).port)
 const root=join(project,'local')
@@ -68,6 +70,9 @@ try{
   if(!early){
   await receiving()
   await page.getByText('Start aus dem Mac-Studio',{exact:false}).first().waitFor()
+  assert.equal(await page.textContent('#brand'),'Klangbild')
+  assert.equal(await page.isVisible('#production'),false)
+  assert.equal((await page.textContent('body')).includes('Nur beim Host sichtbares Manuskript.'),false)
   await page.fill('#text','Hallo aus dem Browser')
   await page.click('#send button')
   await page.click('#share')
@@ -135,6 +140,7 @@ try{
     assert.match(album.note,/beendet|unterbrochen/i)
     assert.equal(server.store.list('SELECT * FROM participants WHERE complete=1 AND interrupted=1').length,1)
   }
+  assert.deepEqual(refused,[])
   console.log(early?'PASS Unterbrechung vor dem ersten Host-Abschnitt. Beide Gastspuren im Projekt.':crash?'PASS Wiederanlauf, Teilaufnahme erkannt und fünf Spuren im Host-Projekt gesichert':'PASS Mac als Host mit Browsergast, Chat, fünf Spuren wieder geöffnet und in AVFoundation abspielbar')
 } catch(error){
   if(page.url().startsWith("http"))console.log(await page.evaluate(()=>({

@@ -96,7 +96,7 @@ struct StudioSidebar:View {
             }
             Divider()
             VStack(alignment:.leading,spacing:6) {
-                Label(model.online ? "Verbundenes Studio":"Lokale Ablage",systemImage:model.online ? "network":"internaldrive").fontWeight(.medium)
+                Label(model.online ? (model.ready ? "Verbundenes Studio":"Studioverbindung"):"Lokale Ablage",systemImage:model.online ? "network":"internaldrive").fontWeight(.medium)
                 Text(model.storageBytes>0 ? ByteCountFormatter.string(fromByteCount:model.storageBytes,countStyle:.file)+" verfügbar":"Speicher prüfen").font(.caption).foregroundStyle(.secondary)
                 if !model.takes.isEmpty{Text("\(model.takes.count) \(model.takes.count==1 ? "Aufnahme":"Aufnahmen")").font(.caption).foregroundStyle(.secondary)}
             }.padding(16)
@@ -117,7 +117,7 @@ struct Stage:View {
                     }
                     Spacer()
                     if model.isRecording{RecordingBadge(model:model)}
-                    else if model.sessionOpen && model.online{
+                    if model.sessionOpen && model.online{
                         Picker("Ansicht",selection:$model.preset.layout){
                             ForEach(["Raster","Fokus"],id:\.self){ Text($0) }
                         }.labelsHidden().pickerStyle(.segmented).frame(width:132)
@@ -213,9 +213,9 @@ struct PreviewTile:View {
             }
             VStack{
                 HStack{
-                    if !model.preset.branding.isEmpty{Text(model.preset.branding).fontWeight(.semibold).lineLimit(1).padding(9).background(.black.opacity(0.62),in:.rect(cornerRadius:7))}
+                    if !model.brand.isEmpty{Text(model.brand).fontWeight(.semibold).lineLimit(1).padding(9).background(.black.opacity(0.62),in:.rect(cornerRadius:7))}
                     Spacer()
-                    Label(model.preview ? (model.online ? "Live":"Lokal"):"Privat", systemImage:model.online ? "dot.radiowaves.left.and.right":"lock.fill")
+                    Label(model.connectionLabel, systemImage:model.online && model.ready ? "dot.radiowaves.left.and.right":"lock.fill")
                         .font(.callout).padding(.horizontal,11).padding(.vertical,7).background(.black.opacity(0.56),in:.capsule)
                 }
                 Spacer()

@@ -11,7 +11,7 @@ export function endpoint(raw){
 export class Access {
   constructor(store,{hostKey,oidc,hosts=[],flags=[]}){
     this.db=store;
-    check(typeof hostKey==='string'&&hostKey.length>=32,400,'STUDIO_KEY benötigt mindestens 32 Zeichen.');
+    check(typeof hostKey==='string'&&/^[A-Za-z0-9._~-]{32,512}$/.test(hostKey),400,'STUDIO_KEY benötigt 32 bis 512 URL-sichere Zeichen.');
     this.key=digest(hostKey);
     this.flags=flags.filter(f=>['screen','planner','assistant','editor'].includes(f));
     this.hosts=new Set(hosts);
@@ -33,6 +33,10 @@ export class Access {
     if(digest(token)===this.key)return 'local:admin';
     const row=this.db.one('SELECT subject FROM login WHERE session=? AND expires>?',digest(token),Date.now());
     return check(row,401,'Sitzung abgelaufen. Erneut anmelden.').subject;
+  }
+  logout(token){
+    this.db.run('DELETE FROM login WHERE session=?',digest(token));
+    return {ok:true};
   }
   plan(token){
     const who=this.account(token),host=this.enabled(who);

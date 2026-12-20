@@ -22,6 +22,10 @@ test('Verlorene Quittung, Neustart, Reihenfolge, Ablehnung, privater Zugriff',as
   assert.throws(()=>store.act(H,{op:'start'},online,true));
   for (const m of [H,G])store.act(m,{op:'consent',yes:true},online,true);
   assert.throws(()=>store.act(G,{op:'start'},online,true));
+  assert.throws(()=>store.act(G,{op:'brand',label:'Gast'},online,true));
+  assert.throws(()=>store.act(H,{op:'brand',label:'Ohne Plan'},online,false));
+  store.act(H,{op:'brand',label:'Meine Marke'},online,true);
+  assert.equal(store.state(G,online).branding,'Meine Marke');
   assert.throws(()=>store.act(H,{op:'start'},new Set([H.id]),true));
   const {take}=store.act(H,{op:'start'},online,true);
   assert.throws(()=>store.act(H,{op:'remove',id:G.id},online,true));

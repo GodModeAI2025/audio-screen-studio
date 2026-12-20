@@ -54,6 +54,7 @@ export async function serve(cfg){
       }
       const token=check(/^Bearer ([A-Za-z0-9._~-]{16,512})$/.exec(req.headers.authorization||''),401,'Anmeldung erforderlich.')[1];
       if(path==='/v1/account'&&method==='GET')return send(access.plan(token));
+      if(path==='/v1/logout'&&method==='POST')return send(access.logout(token));
       if(path==='/v1/rooms'&&method==='POST'){
         const who=access.account(token);check(access.enabled(who),403,'Der Plan erlaubt kein eigenes Studio.');
         return send(store.create(await getBody(req),who));

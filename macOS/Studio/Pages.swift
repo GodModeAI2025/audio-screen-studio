@@ -121,17 +121,19 @@ struct SettingsView:View{
             Section("Eigener Studiodienst"){
                 Text("Für Einzelaufnahmen ist kein Konto erforderlich. Für einen Anruf mit Gästen brauchst du einen eigenen Dienst. Verwende nur eine Adresse, der du vertraust.").fixedSize(horizontal:false,vertical:true)
                 TextField("Adresse",text:Binding(get:{model.origin},set:{model.origin=$0;model.changeOrigin()}))
-                    .disabled(model.online)
+                    .disabled(model.online || model.busy)
                 SecureField("Zugangsschlüssel",text:$model.accessInput,prompt:Text("Vom Betreiber des Dienstes"))
                 HStack{
                     Button("Lokal verbinden"){model.job{try await model.connectLocal()}}
                     Button("Schlüssel prüfen"){model.job{try await model.verifyAccount(token:model.accessInput.trimmingCharacters(in:.whitespacesAndNewlines))}}
                         .disabled(model.accessInput.isEmpty)
                     Button("Mit SSO anmelden …"){model.job{
-                        let token=try await model.signIn.login(Service(model.origin))
+                        let service=try Service(model.origin)
+                        let token=try await model.signIn.login(service)
+                        try checkStudio(service.origin == (try Service.validate(model.origin)),"Die Studioadresse hat sich geändert.")
                         try await model.verifyAccount(token:token)
                     }}
-                    if model.plan != nil{Button("Abmelden"){do{try model.logout()}catch{model.present(error)}}}
+                    if model.plan != nil{Button("Abmelden"){model.job{try await model.logout()}}}
                 }.disabled(model.online || model.busy)
                 if let plan=model.plan{
                     LabeledContent("Freigabe",value:plan.plan)

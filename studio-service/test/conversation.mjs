@@ -50,6 +50,11 @@ try{
   await Promise.all([check(h),check(g)]);
   await h.click('#record');
   await g.waitForSelector('#stop:visible');
+  await h.fill('#label','Stimmen im Park');await h.click('#production button');
+  await g.getByText('Stimmen im Park',{exact:true}).waitFor();
+  assert.equal(await g.isVisible('#production'),false);
+  await h.fill('#label','');await h.click('#production button');
+  await g.waitForSelector('#brand',{state:'hidden'});
   await g.fill('#text','Hallo aus dem Studio');await g.click('#send button');
   await h.getByText('Hallo aus dem Studio',{exact:false}).first().waitFor();
   await g.click('#share');
