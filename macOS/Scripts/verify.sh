@@ -34,11 +34,13 @@ measure Dienst npm --prefix studio-service test
 measure Empfang node studio-service/test/lobby.mjs "$out/Empfang"
 measure Besetzung node studio-service/test/panel.mjs
 measure Gastneustart node studio-service/test/recovery.mjs
+export STUDIO_RESIZE_PROBE="$out/ResizeProbe"
+measure Bildformat xcrun swiftc -target "$(uname -m)-apple-macosx15.0" -parse-as-library macOS/Tests/ResizeProbe.swift -o "$STUDIO_RESIZE_PROBE"
 for engine in Chromium WebKit; do
   options=()
   if [[ "$engine" == WebKit ]]; then options+=(--webkit); fi
   measure "Dienstneustart-$engine" node studio-service/test/conversation.mjs 30 ${options[@]+"${options[@]}"}
-  measure "Netzstillstand-$engine" node studio-service/test/conversation.mjs 30 --silent --tls ${options[@]+"${options[@]}"}
+  measure "Netzstillstand-$engine" node studio-service/test/conversation.mjs 30 --silent --tls --resize ${options[@]+"${options[@]}"}
 done
 for test in RateTest WriterTest QualityTest MixTest UpdateTest DriveTest DriveSyncTest CallTest; do
   measure "$test" macOS/Scripts/swifttest.sh "$test"

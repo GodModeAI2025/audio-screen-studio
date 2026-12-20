@@ -1,5 +1,6 @@
 // Optional browser seat. Persist handed-off media before attempting the network.
 // A MediaRecorder blob is a byte range of a single stream, never an independent movie.
+import { recordingFrames } from './framing.js';
 let connection;
 function db() {
   return (connection ??= new Promise((resolve, reject) => {
@@ -129,12 +130,22 @@ export class Recorder {
     const mimeType = formats.find((x) => MediaRecorder.isTypeSupported(x));
     if (!mimeType)
       throw Error('Dieses Aufnahmeformat fehlt im Browser. Öffne den Link in einem aktuellen Browser.');
-    const rec = new MediaRecorder(new MediaStream([track]), {
-      mimeType,
-      ...(name === 'audio'
-        ? { audioBitsPerSecond: 192000 }
-        : { videoBitsPerSecond: 7000000, videoKeyFrameIntervalDuration: 900 }),
+    const source = recordingFrames(track, () => {
+      t.interrupted = true;
+      this.status('Die Bildspur wurde unterbrochen. Die gesicherten Abschnitte bleiben erhalten.', 'fatal');
     });
+    let rec;
+    try {
+      rec = new MediaRecorder(new MediaStream([source.track]), {
+        mimeType,
+        ...(name === 'audio'
+          ? { audioBitsPerSecond: 192000 }
+          : { videoBitsPerSecond: 7000000, videoKeyFrameIntervalDuration: 900 }),
+      });
+    } catch (error) {
+      source.release();
+      throw error;
+    }
     const p = (t.parts[name] = {
       n: 0,
       bytes: 0,
@@ -189,6 +200,7 @@ export class Recorder {
         });
     };
     rec.onstop = () => {
+      source.release();
       this.streams.delete(name);
       stopped();
     };
@@ -199,6 +211,7 @@ export class Recorder {
     try {
       rec.start(1000);
     } catch (error) {
+      source.release();
       this.streams.delete(name);
       delete t.parts[name];
       stopped();

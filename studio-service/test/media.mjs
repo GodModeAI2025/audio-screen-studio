@@ -6,10 +6,18 @@ export async function syntheticDevices(page) {
       canvas.width = 640;
       canvas.height = 360;
       const ctx = canvas.getContext('2d');
+      let color = screen ? '#30557c' : '#168144';
+      if (screen) {
+        devices.resizeScreen = (width, height, paint) => {
+          canvas.width = width;
+          canvas.height = height;
+          color = paint;
+        };
+      }
       let n = 0;
       const draw = () => {
-        ctx.fillStyle = screen ? '#30557c' : '#168144';
-        ctx.fillRect(0, 0, 640, 360);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = '#fff';
         ctx.fillRect(n++ % 520, 60, 35, 200);
       };

@@ -516,23 +516,55 @@ extension StudioHarness {
         model.preset.layout = "Fokus"
         model.promptActive = true
         try await verifyMedia(["audio", "video", "screen"])
-        let pixels = try await bridge.web.evaluateJavaScript(
-            """
-            (()=>{
-              const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
-              frame.width=32;frame.height=18;
-              for(const [kind,color] of [['video',[22,129,68]],['screen',[48,85,124]]]){
-                const el=document.querySelector('video[data-track="'+kind+'"]')
-                const rect=el.getBoundingClientRect()
-                if(!el||rect.width<80||rect.height<60)return false
-                ctx.drawImage(el,0,0,frame.width,frame.height)
-                const p=ctx.getImageData(3,1,1,1).data
-                if(!color.every((v,i)=>Math.abs(p[i]-v)<18))return false
-              }
-              return true
-            })()
-            """)
-        try checkStudio(pixels as? Bool == true, "Kamera- oder Bildschirmbild hat die falsche Testfarbe.")
+        // A ready media clock can precede the first decoded pixel or the
+        // new grid layout. Require three advancing samples of BOTH video
+        // elements, with the expected content, within a bounded interval.
+        var previousVideo = -1.0
+        var previousScreen = -1.0
+        var validFrames = 0
+        for pass in 0..<32 {
+            let pixels =
+                try await bridge.web.evaluateJavaScript(
+                    """
+                    (()=>{
+                      const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
+                      frame.width=32;frame.height=18;
+                      const values=[];
+                      for(const kind of ['video','screen']){
+                        const el=document.querySelector('video[data-track="'+kind+'"]')
+                        if(!el||el.readyState<2||!el.videoWidth)return [];
+                        const rect=el.getBoundingClientRect()
+                        ctx.clearRect(0,0,32,18);
+                        ctx.drawImage(el,0,0,32,18)
+                        const p=ctx.getImageData(3,1,1,1).data
+                        values.push(el.currentTime,rect.width,rect.height,p[0],p[1],p[2])
+                      }
+                      return values;
+                    })()
+                    """) as? [Double] ?? []
+            func correct(_ n: Int, _ r: Double, _ g: Double, _ b: Double) -> Bool {
+                pixels.count == 12 && pixels[n + 1] >= 80 && pixels[n + 2] >= 60
+                    && abs(pixels[n + 3] - r) < 18 && abs(pixels[n + 4] - g) < 18 && abs(pixels[n + 5] - b) < 18
+            }
+            if correct(0, 22, 129, 68) && correct(6, 48, 85, 124) {
+                if pixels[0] > previousVideo && pixels[6] > previousScreen {
+                    previousVideo = pixels[0]
+                    previousScreen = pixels[6]
+                    validFrames += 1
+                    if validFrames == 3 {
+                        print("PASS Drei laufende Bildpaare mit geprüften Farben und Flächen", pixels)
+                        break
+                    }
+                }
+            } else {
+                print("Bildwechsel", pass, pixels)
+                validFrames = 0
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try checkStudio(
+            validFrames == 3, "Kamera oder Bildschirm fehlt, ist unbewegt, zu klein oder hat die falsche Testfarbe."
+        )
         try checkStudio(model.lastFailure.isEmpty, model.lastFailure)
         let focus = try await bridge.web.evaluateJavaScript(
             "document.getElementById('grid').classList.contains('spotlight')")

@@ -21,6 +21,7 @@ const errors = [];
 const time = Number(process.argv[2] || 0);
 const tls = process.argv.includes('--tls');
 const silent = process.argv.includes('--silent');
+const resize = process.argv.includes('--resize');
 const gate = silent || tls ? await frozenLinks(tls ? cfg.dir : null) : null;
 if (tls) assert(gate.origin.startsWith('https://127.0.0.1:'));
 if (gate) cfg.origin = gate.origin;
@@ -108,6 +109,12 @@ try {
   await g.click('#share');
   await h.waitForSelector('video[data-track=screen]');
   await h.waitForTimeout(1700);
+  if (resize) {
+    await g.evaluate(() => navigator.mediaDevices.resizeScreen(400, 580, '#d43b26'));
+    await h.waitForTimeout(1600);
+    await g.evaluate(() => navigator.mediaDevices.resizeScreen(960, 540, '#2eb58c'));
+    await h.waitForTimeout(1550);
+  }
   await g.click('#mute');
   assert.equal(await g.getAttribute('#mute', 'aria-pressed'), 'true');
   await g.click('#mute');
@@ -182,6 +189,8 @@ try {
     );
     const path = join(cfg.dir, i + '.' + lane.format);
     writeFileSync(path, data);
+    if (resize && lane.track === 'screen' && process.env.STUDIO_RESIZE_PROBE)
+      execFileSync(process.env.STUDIO_RESIZE_PROBE, [path], { stdio: 'inherit' });
     const frames = Number(
       execFileSync('ffprobe', [
         '-v',
@@ -190,7 +199,7 @@ try {
         '-show_entries',
         'stream=nb_read_frames',
         '-of',
-        'csv=p=0',
+        'default=nk=1:nw=1',
         path,
       ]),
     );

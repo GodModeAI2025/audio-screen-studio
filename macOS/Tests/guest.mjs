@@ -252,7 +252,7 @@ try {
         '-show_entries',
         'stream=nb_read_frames',
         '-of',
-        'csv=p=0',
+        'default=nk=1:nw=1',
         path,
       ]),
     );
