@@ -90,6 +90,14 @@ async function main(engine){
  await p.check('#includeMic');await click('#btnRecScreen')
  await p.waitForFunction(()=>streams.at(-1).getTracks().every(t=>t.readyState==='ended'))
  await p.reload();await p.waitForFunction(()=>testApi.state.recordings.length>=3)
+ for(const [idx,key] of [[1,'Enter'],[0,'Space']]){
+  const item=p.locator('[data-rec]').nth(idx)
+  assert.match(await item.ariaSnapshot(),/button .*Aufnahme öffnen/)
+  const id=await item.getAttribute('data-rec')
+  await item.press(key)
+  await p.waitForFunction(id=>testApi.state.selectedId===id,id)
+  assert.ok(await item.evaluate(el=>el===document.activeElement))
+ }
  assert.deepEqual(await p.evaluate(()=>{const r=testApi.state.recordings[0];return [r.duration,r.chapters.at(-1).label,r.transcript.at(-1).text,r.transcript.at(-1).end<=r.duration]}),[previous,'Testkapitel','Testtext',true])
  const mediaDownload=p.waitForEvent('download')
  await p.getByRole('button',{name:'Originalaufnahme herunterladen'}).press('Enter')
