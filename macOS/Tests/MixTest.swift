@@ -105,7 +105,8 @@ import Foundation
                 let x = amplitude(real, at: p, hz: 440)
                 let y = amplitude(real, at: p, hz: 510)
                 print("Sitzung bei \(p) s · \(x), \(y)")
-                try checkStudio(x > 0.02 && y > 0.01, "Stimme fehlt.")
+                try checkStudio(
+                    abs(x - 0.115) < 0.012 && abs(y - 0.0495) < 0.012, "Stimme fehlt oder Pegel weicht ab.")
             }
             for voice in voices {
                 let url = directory.appendingPathComponent(voice.file)

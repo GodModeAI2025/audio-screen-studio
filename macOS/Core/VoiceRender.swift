@@ -122,11 +122,14 @@ private final class VoiceStream {
                 let mono = pcm.floatChannelData?[0]
             else { throw StudioError("Die Gastspur konnte nicht vollständig gelesen werden.") }
             let count = Int(file.processingFormat.channelCount)
+            // Match the equal-power stereo fold-down used by the AVFoundation
+            // preview. A simple mean attenuates a two-channel guest by 3 dB.
+            let weight: Float = count == 2 ? 1 / Float(2).squareRoot() : 1 / Float(count)
             pcm.frameLength = decoded.frameLength
             for i in 0..<Int(decoded.frameLength) {
                 var value: Float = 0
                 for c in 0..<count { value += channels[c][i] }
-                mono[i] = value / Float(count)
+                mono[i] = value * weight
             }
             remaining -= Int64(decoded.frameLength)
             return pcm
