@@ -257,6 +257,8 @@
     .p-over {font-weight:720;letter-spacing:.085em;text-transform:uppercase;font-size:.75rem;color:var(--brand);margin-bottom:.28rem}
     .p-grid,.p-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem;align-items:start}
     .p-grid {grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)}
+    #podForm {grid-template-rows:auto 1fr}
+    #podForm>section {grid-area:1/2/3/3}
     .p-fields {gap:.8rem}
     .pod label {font-size:.875rem;font-weight:620;display:flex;flex-direction:column;gap:.35rem;min-width:0}
     .pod label.p-check {flex-direction:row;align-items:center;min-height:44px;gap:.7rem;cursor:pointer;font-weight:500;line-height:1.5}
@@ -270,6 +272,7 @@
     .pod button[aria-pressed=true]:not(.p-switch button) {background:var(--error-bg);color:var(--error)}
     .pod .p-sub {color:var(--sub);font-size:.88rem;line-height:1.5}
     .pod .p-sub:empty {display:none}
+    .pod #podBudget[data-low] {font-weight:620;color:var(--error)}
     .p-ok {color:var(--teal);font-weight:640}
     .p-divider {border-top:1px solid var(--edge)}
     .p-scope {background:#211b3c;color:#faf8ff;border-radius:1rem;padding:1rem 1.15rem;font:500 .82rem var(--mono);letter-spacing:0}
@@ -277,7 +280,7 @@
     .p-scale {display:flex;justify-content:space-between;color:#dbd3fa;font-size:.76rem;margin-bottom:.3rem}
     .p-scope meter {display:block;width:100%;height:12px;accent-color:#77e4c1}
     .pod details {border-top:1px solid var(--edge);font-size:.89rem}
-    .pod details summary {font-weight:600;cursor:pointer;padding-bottom:.25rem}
+    .pod details summary {font-weight:600;cursor:pointer;padding-block:.7rem;min-height:44px}
     .pod details p {margin:.5rem 0 1rem}
     #podArchive {margin-top:1.3rem}
     #podError,#podOffline {border-radius:1rem;padding:.85rem 1rem;background:var(--error-bg);color:var(--error);font-size:.93rem;font-weight:550}
@@ -304,9 +307,13 @@
     .p-time {font-variant-numeric:tabular-nums;color:var(--brand)}
     #podExport progress {accent-color:var(--brand);margin-inline-end:1rem;width:min(100%,25rem)}
     .pod a {color:var(--brand)}
-    @media(max-width:890px){.p-grid{grid-template-columns:minmax(0,1fr)}.pod .p-play{font-size:.75rem;gap:.45rem}}
+    @media(max-width:890px){#podForm {grid-template-rows:auto}#podForm>section{grid-area:auto}.p-grid{grid-template-columns:minmax(0,1fr)}.pod .p-play{font-size:.75rem;gap:.45rem}}
     @media(max-width:600px){
       .topbar .p-switch{order:3;flex:1 1 100%}
+      .topbar:has(#podMode[aria-pressed=true]) #btnPrivacy span{display:none}
+      .topbar:has(#podMode[aria-pressed=true]) #btnPrivacy{padding-inline:.55rem}
+      .topbar:has(#podMode[aria-pressed=true]) .brand .sub{display:none}
+      .p-switch button{min-height:44px}
       .p-fields{grid-template-columns:minmax(0,1fr)}
       .pod .p-switch button{padding-inline:.4rem}
       .pod .p-tools>button{flex:1 1 auto}
@@ -342,7 +349,7 @@
     <div class="top-actions">
       <span class="pill" id="recStatusPill"><span class="dot"></span> Bereit</span>
       <button type="button" id="btnPrint" class="no-print" onclick="window.print()">Transkript drucken</button>
-      <button type="button" id="btnPrivacy">Datenschutz &amp; Lizenz</button>
+      <button type="button" id="btnPrivacy" aria-label="Datenschutz &amp; Lizenzen">Datenschutz<span>&amp; Lizenzen</span></button>
     </div>
   </header>
 
@@ -471,8 +478,8 @@
     <button id="podResume" hidden>Ton aktivieren</button>
 
     <section id="podLobby" aria-label="Podcast vorbereiten">
-      <div class="p-grid">
-        <form class="card p-stack" id="podForm">
+      <form class="p-grid" id="podForm">
+        <div class="card p-stack">
           <div class="p-switch" role="group" aria-label="Rolle wählen">
             <button type="button" id="podHostChoice" aria-pressed="true">Raum erstellen</button>
             <button type="button" id="podJoinChoice" aria-pressed="false">Mit Code beitreten</button>
@@ -489,6 +496,28 @@
             </label>
           </div>
           <p class="p-sub" id="podExplain">Du lädst bis zu drei Gäste per Code, Link oder QR-Code ein. Du entscheidest, wer beitritt und wann die Aufnahme startet.</p>
+        </div>
+        <section class="card p-stack" aria-labelledby="podCheckTitle">
+          <div class="p-between"><h3 id="podCheckTitle">Soundcheck</h3><span class="p-label" id="podCheckReady" hidden>Mikrofon an</span></div>
+          <div class="p-scope">
+            <div class="p-between"><span>Mikrofonpegel</span><output id="podDb" aria-live="off">– dBFS</output></div>
+            <canvas id="podWave" aria-label="Wellenform deines Mikrofons" role="img"></canvas>
+            <div class="p-scale"><span>−60</span><span>−48</span><span>−36</span><span>−24</span><span>−12</span><span>0</span></div>
+            <meter min="-60" max="0" value="-60" id="podLevel" aria-label="Mikrofonpegel in Dezibel"></meter>
+          </div>
+          <p class="p-sub" id="podMicInfo" role="status">Nutze Kopfhörer, um Echos und Übersprechen zu vermeiden. Der Soundcheck bleibt auf diesem Gerät.</p>
+          <label>Mikrofon<select id="podDevices"><option value="">Systemstandard</option></select></label>
+          <div class="p-tools">
+            <button type="button" id="podMic" class="btn-pale">Mikrofon testen</button>
+            <button type="button" id="podListen" disabled>Testton abspielen</button>
+          </div>
+          <div class="p-divider"></div>
+          <label class="p-check"><input type="checkbox" id="podSpeech"><span>Meine Stimme auf Deutsch transkribieren</span></label>
+          <p class="p-sub" id="podSpeechInfo" role="status"></p>
+          <button type="button" id="podInstall" hidden>Deutsch installieren</button>
+          <p class="p-sub" id="podSpace"></p>
+        </section>
+        <div class="card p-stack">
           <label class="p-check"><input type="checkbox" required id="podConsent">
             <span id="podConsentText">Ich stimme der Live-Übertragung im Raum und der Aufnahme zu. Die Einzelspuren werden bei mir als Host gespeichert.</span>
           </label>
@@ -504,29 +533,8 @@
               <label>TURN-Passwort<input type="password" id="podPass" autocomplete="new-password" maxlength="256"></label>
             </div>
           </details>
-        </form>
-
-        <section class="card p-stack" aria-labelledby="podCheckTitle">
-          <div class="p-between"><h3 id="podCheckTitle">Soundcheck</h3><span class="p-label" id="podCheckReady" hidden>Mikrofon an</span></div>
-          <div class="p-scope">
-            <div class="p-between"><span>Mikrofonpegel</span><output id="podDb" aria-live="off">– dBFS</output></div>
-            <canvas id="podWave" aria-label="Wellenform deines Mikrofons" role="img"></canvas>
-            <div class="p-scale"><span>−60</span><span>−48</span><span>−36</span><span>−24</span><span>−12</span><span>0</span></div>
-            <meter min="-60" max="0" value="-60" id="podLevel" aria-label="Mikrofonpegel in Dezibel"></meter>
-          </div>
-          <p class="p-sub" id="podMicInfo" role="status">Nutze Kopfhörer, um Echos und Übersprechen zu vermeiden. Der Soundcheck bleibt auf diesem Gerät.</p>
-          <label>Mikrofon<select id="podDevices"><option value="">Systemstandard</option></select></label>
-          <div class="p-tools">
-            <button id="podMic" class="btn-pale">Mikrofon testen</button>
-            <button id="podListen" disabled>Testton abspielen</button>
-          </div>
-          <div class="p-divider"></div>
-          <label class="p-check"><input type="checkbox" id="podSpeech"><span>Meine Stimme auf Deutsch transkribieren</span></label>
-          <p class="p-sub" id="podSpeechInfo" role="status"></p>
-          <button id="podInstall" hidden>Deutsch installieren</button>
-          <p class="p-sub" id="podSpace"></p>
-        </section>
-      </div>
+        </div>
+      </form>
 
       <section id="podArchive" class="card p-stack" hidden>
         <h3>Auf diesem Gerät</h3>
@@ -549,6 +557,7 @@
           </div>
         </div>
         <div class="p-sub" id="podRoomInfo" role="status"></div>
+        <div class="p-sub" id="podBudget" hidden></div>
         <div id="podDelivered" class="p-ok" hidden>Deine Spur ist beim Host gespeichert. Du kannst den Raum verlassen.</div>
         <div class="p-between" id="podOffline" hidden>
           <span id="podConnectionHint" role="status"></span>
@@ -1949,7 +1958,7 @@
       const readable = s => String(s ?? "").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").trim();
       const contact = s => readable(s).slice(0, 36);
       const clock = s => [s/3600, s/60%60, s%60].map(v=>pad2(Math.max(0,v))).join(":");
-      const sizeText = frames => ((frames * 2) / 1048576).toLocaleString("de-DE", {maximumFractionDigits:1})+" MB";
+      const sizeText = frames => ((frames * 2) / 1000000).toLocaleString("de-DE", {maximumFractionDigits:1})+" MB";
       const stamp = date => new Date(date).toLocaleString("de-DE", {dateStyle:"medium", timeStyle:"short"});
       const put = (id, value) => { if ($(id).textContent !== value) $(id).textContent=value; };
       const visible = (id, show) => { $(id).hidden = !show; };
@@ -2005,7 +2014,7 @@
         $("podListen").disabled=!mic || !!mic.busy || connecting;
       }
       function chooseRole(guest) {
-        if (guestRole!==guest) $("podConsent").checked=false;
+        if (guestRole!==guest) {$("podConsent").checked=false;say("")}
         guestRole=guest;
         $("podHostChoice").setAttribute("aria-pressed",String(!guest));
         $("podJoinChoice").setAttribute("aria-pressed",String(guest));
@@ -2050,8 +2059,9 @@
           forgetHash();
         }
       }
+      const podcastHash=()=>location.hash==="#podcast"||location.hash.startsWith("#podcast=");
       function forgetHash() {
-        if (location.hash.startsWith("#podcast=")) {
+        if (podcastHash()) {
           try { history.replaceState(null,"",location.href.split("#")[0]); } catch {}
         }
       }
@@ -2096,8 +2106,8 @@
       $("podReconnect").onclick=action(()=>retryLink(room));
       $("podBackup").onclick=action(()=>backupWav(room.project));
       $("podEditNow").onclick=action(async()=>{
-        const id=room.project.id;
-        if(await leaveRoom(true)) await openEditor(id);
+        const p=room.project, recovery=room.storageBlocked?p:null;
+        if(await leaveRoom(true)) await openEditor(p.id,recovery);
       });
       window.addEventListener("pagehide",()=>{
         if (room) disposeRoom(room);
@@ -2108,8 +2118,8 @@
           e.preventDefault(); e.returnValue="";
         }
       });
-      addEventListener("hashchange",()=>{if(location.hash.startsWith("#podcast="))action(()=>changeMode(true))()});
-      queueMicrotask(()=>{if(location.hash.startsWith("#podcast="))action(()=>changeMode(true))()});
+      addEventListener("hashchange",()=>{if(podcastHash())action(()=>changeMode(true))()});
+      queueMicrotask(()=>{if(podcastHash())action(()=>changeMode(true))()});
 
       // QR version 5-L. One block with 108 data and 26 error-correction bytes.
       // All invite URLs here are ASCII and fit without redirects or a QR service.
@@ -2176,7 +2186,7 @@
       }
 
       function supported() {
-        return !!(window.isSecureContext && window.crypto?.subtle && window.indexedDB &&
+        return !!(window.isSecureContext && window.crypto?.subtle && crypto.randomUUID && window.indexedDB &&
           navigator.mediaDevices?.getUserMedia && window.AudioContext && window.AudioWorkletNode &&
           window.RTCPeerConnection && window.WebSocket);
       }
@@ -2555,7 +2565,8 @@
         const urls=$("podTurn").value.trim();
         if(urls) {
           const username=$("podUser").value.trim(),credential=$("podPass").value;
-          if(!/^turns?:[a-z0-9.-]+(:\d{1,5})?(\?transport=(udp|tcp))?$/i.test(urls)||!username||!credential) {
+          const match=urls.match(/^turns?:[a-z0-9.-]+(?::(\d{1,5}))?(?:\?transport=(udp|tcp))?$/i);
+          if(!match||(match[1]&&!(+match[1]>0&&+match[1]<=65535))||!username||!credential) {
             $("podNetwork").open=true;
             throw new UserError("Prüfe TURN-Adresse, Benutzername und Passwort unter „Verbindung und Datenschutz“.");
           }
@@ -2689,7 +2700,7 @@
           roster(r);
         } else if(!r.blocked&&!r.delivered) {
           r.admitted=false;
-          if(!r.capture&&r.phase==="arming"){r.take=null;r.phase="joining"}
+          if(!r.capture&&r.phase==="arming"){r.take=null;r.phase="joining";releasePrepared(r).catch(trouble)}
           r.linkHint=r.capture?
             "Verbindung zum Host getrennt. Deine bisherige Spur bleibt lokal. Die Übertragung wird fortgesetzt, sobald du wieder verbunden bist.":
             "Host nicht erreichbar. Prüfe Code und Netz. Versucht Chrome auf einem Gerät oder einen eigenen TURN-Server unter „Verbindung und Datenschutz“ vor dem Beitritt.";
@@ -2859,13 +2870,23 @@
             drawInvite($("podQR"),url);visible("podShare",!!navigator.share);
           }
           r.ui=setInterval(()=>tick(r),300);
-          r.heartbeat=setInterval(()=>{if(r.project?.live)saveRoom(r)},9000);
+          r.heartbeat=setInterval(()=>{
+            if(r.project?.live)saveRoom(r).catch(trouble);
+            if(!r.stopping)spaceLeft(r);
+          },9000);
+          spaceLeft(r);
           updateRoom(r,true);
           broker(r);
         } catch(e) {
           if(room){disposeRoom(room);room=null;view("podLobby");clearMic()}
           throw e;
         } finally {connecting=false;$("podLobby").inert=false;checkLobby()}
+      }
+      async function spaceLeft(r) {
+        try {
+          const {quota,usage}=await navigator.storage.estimate();
+          if(room===r&&quota&&Number.isFinite(usage))r.free=Math.max(0,quota-usage);
+        } catch { /* No estimate in some browsing modes. */ }
       }
       function roster(r) {
         if(room!==r||!r.host)return;
@@ -2884,7 +2905,7 @@
         clearTimeout(l.timeout);r.waiting.delete(l.id);
         routeAudio(r,l);
         send(l,{kind:"welcome",title:r.title,host:r.name,take:r.project?.id,confirmed:seat.blocks,
-          end:r.endFrames,done:!!seat.final});
+          end:r.endFrames,canceled:r.canceled,storageBlocked:r.storageBlocked,done:!!seat.final});
         roster(r);
       }
       function deny(r,l,reason) {
@@ -2971,7 +2992,7 @@
         }
         // The guest may only transfer completed blocks behind this host
         // watermark. With a broken link there is no permission to send ahead.
-        if(r.host&&r.capture&&!r.stopping&&t>=r.start) {
+        if(r.host&&r.capture&&r.phase==="recording"&&!r.stopping&&t>=r.start) {
           const until=Math.floor((t-r.start)*RATE/1000);
           r.authorized=Math.max(r.authorized||0,until);
           announce(r,{kind:"timeline",take:r.take,until:r.authorized});
@@ -3002,20 +3023,34 @@
         $("podMute").setAttribute("aria-pressed",String(!!r.muted));
         visible("podMark",r.host&&live&&until<=0);
         visible("podStop",r.host&&live);
+        put("podStop",until>0?"Start abbrechen":"Stoppen und sichern");
         visible("podLocalStop",!r.host&&live);
+        $("podLocalStop").disabled=until>0;
         visible("podBackup",!r.host&&!!r.capture?.finished&&r.capture.frames>0);
-        visible("podExit",!live&&r.phase!=="arming");
-        visible("podEditNow",r.host&&r.delivered);
-        visible("podDelivered",!r.host&&r.delivered);
+        visible("podExit",!live&&r.phase!=="arming"&&r.phase!=="canceling");
+        visible("podEditNow",r.host&&r.delivered&&(r.capture?.frames>0||[...r.seats.values()].some(s=>s.frames)));
+        visible("podDelivered",!r.host&&r.delivered&&r.capture?.frames>0);
         visible("podInvite",r.host&&lobby&&r.online&&r.seats.size<3);
         put("podTime",clock(elapsed));
+        const count=r.seats.size+1;
+        visible("podBudget",!r.stopping&&r.admitted&&!r.blocked&&Number.isFinite(r.free));
+        if(!$("podBudget").hidden) {
+          const minutes=Math.floor(r.free/(count*RATE*2*60));
+          const duration=minutes<1?"weniger als 1 Minute":minutes<60?minutes+(minutes===1?" Minute":" Minuten"):
+            Math.floor(minutes/60)+" Std. "+(minutes%60)+" Min.";
+          $("podBudget").toggleAttribute("data-low",minutes<10);
+          put("podBudget",(minutes<10?"Wenig Speicher. ":"")+"Platz für etwa "+duration+" bei "+count+
+            (count===1?" lokaler Spur.":" lokalen Spuren.")+" Für den Export brauchst du zusätzlichen Platz.");
+        }
         let phase="Raum wird verbunden …", text="Lass das Fenster während der Sitzung geöffnet.";
         if(r.blocked){
           phase="Raum geschlossen";text=r.blocked;
+        } else if(r.phase==="canceling"){
+          phase="Start wird abgebrochen";text="Du bleibst im Raum.";
         } else if(r.delivered){
-          phase=r.partial?"Mit Unterbrechung gesichert":"Gesichert";
+          phase=r.partial?"Aufnahme mit Unterbrechung":"Gesichert";
           text=r.host?(r.partial?"Prüfe die markierten Spuren im Editor.":"Alle Spuren wurden auf diesem Gerät gespeichert. Öffne den Editor und sichere die Folge als ZIP."):
-            "Eine lokale Gastkopie bleibt unter „Auf diesem Gerät“, bis du sie löschst.";
+            r.capture.frames?"Eine lokale Gastkopie bleibt unter „Auf diesem Gerät“, bis du sie löschst.":"Es wurde kein Ton gespeichert. Der Host wurde informiert.";
         } else if(r.stopping){
           phase="Spuren werden gesichert";
           text=r.host?"Halte diesen Raum offen, bis alle Gäste ihre Spuren übertragen haben.":"Halte dieses Fenster offen, bis der Host den Empfang bestätigt.";
@@ -3037,11 +3072,16 @@
           const self=row.dataset.slot==="self",s=self?r.capture:r.seats.get(row.dataset.slot);
           if(!s||!r.capture)continue;
           const state=row.querySelector("[data-seat-state]");
-          const label=(!self&&!s.link&&!s.final)?"Getrennt":(self?s.finished:s.final)?
+          const label=(!self&&r.storageBlocked&&!s.final)?"Gastkopie nötig":(!self&&!s.link&&!s.final)?"Getrennt":(self?s.finished:s.final)?
             (s.partial?"Vorzeitig beendet":"Gespeichert"):(self?r.muted:s.muted)?"Stumm":r.stopping?"Übertragung":until>0?"Bereit":"Aufnahme";
           if(state.textContent!==label)state.textContent=label;
           const progress=row.querySelector("[data-progress]");
-          const desc=self&&!r.host ? s.blocks+" Blöcke lokal · "+r.confirmed+" beim Host bestätigt" :
+          if(self&&!r.host){
+            progress.dataset.confirmed=r.confirmed;
+            progress.dataset.local=s.blocks;
+          }
+          const delivered=r.confirmed===s.blocks?s.frames:r.confirmed*BLOCK;
+          const desc=self&&!r.host ? sizeText(s.frames)+" lokal · "+sizeText(delivered)+" beim Host bestätigt" :
             sizeText(s.frames)+" lokal gespeichert";
           if(progress.textContent!==desc)progress.textContent=desc;
         }
@@ -3072,6 +3112,12 @@
             break;
           case "mute":
             seat.muted=!!m.muted;roster(r);break;
+          case "unavailable":
+            if(r.phase==="arming"&&m.take===r.take){
+              cancelArm(r);
+              say(seat.name+" konnte die Spur nicht anlegen. Prüft den freien Speicher und das Mikrofon vor dem nächsten Versuch.");
+            }
+            break;
           case "armed":
             if(r.phase==="arming"&&m.take===r.take){
               seat.armed=true;
@@ -3088,14 +3134,15 @@
             }
             break;
           case "end":
-            if(!r.capture||m.take!==r.take)return;
+            if(!r.capture||r.storageBlocked||m.take!==r.take)return;
             if(!seat.final){
-              if(seat.blocks!==m.blocks||seat.frames!==m.frames||!seat.frames||m.rows!==(seat.lines?.length||0))throw Error("incomplete");
+              if(seat.blocks!==m.blocks||seat.frames!==m.frames||(!seat.frames&&!m.partial)||m.rows!==(seat.lines?.length||0))throw Error("incomplete");
               const elapsed=(now()-r.start)/1000;
               const validTime=Number.isFinite(m.time)&&m.time>=0&&m.time<=elapsed+2;
               const meta={frames:seat.frames,blocks:seat.blocks,lines:seat.lines||[],
                 partial:!!m.partial||!validTime,time:validTime?m.time:seat.frames/RATE};
-              await sealTrack(r.project.id,seat.id,meta);
+              try {await sealTrack(r.project.id,seat.id,meta)}
+              catch(e){await storageFailure(r,e);return}
               seat.final=true;seat.partial=meta.partial;
             }
             send(l,{kind:"received",take:r.take,blocks:seat.blocks});
@@ -3108,7 +3155,7 @@
       }
       async function guestMessage(r,l,m) {
         if(m.kind==="reject" || m.kind==="closed") {
-          r.blocked=({full:"Der Raum ist voll. Es können bis zu drei Gäste teilnehmen.",
+          r.blocked=r.blocked||({full:"Der Raum ist voll. Es können bis zu drei Gäste teilnehmen.",
             timeout:"Die Anfrage ist abgelaufen. Bitte erneut beitreten.",declined:"Der Host hat die Teilnahme beendet."})[m.reason]||
             "Der Host hat den Raum geschlossen oder die Aufnahme läuft bereits.";
           if(r.capture&&!r.stopping)await finishLocal(r,true);
@@ -3116,6 +3163,7 @@
           r.admitted=false;releaseLink(r,l);r.socket?.close();updateRoom(r,true);return;
         }
         if(m.kind==="welcome" && !l.admitted) {
+          if(r.capture&&r.take===m.canceled&&!r.authorized&&!r.stopping)await cancelCountdown(r);
           if((m.take||r.take)&&r.take!==m.take){
             r.blocked="Die Sitzung hat sich geändert. Sichere deine Gastkopie.";
             if(r.capture&&!r.stopping)await finishLocal(r,true);
@@ -3127,6 +3175,7 @@
           put("podHeading",r.title);
           if(!r.capture){r.phase="lobby";r.sync=[]}
           else if(r.stopping&&r.capture.finished)r.finalSent=0;
+          if(m.storageBlocked)r.blocked=storageNotice;
           if(r.capture&&Number.isSafeInteger(m.confirmed)&&m.confirmed>=0&&m.confirmed<=r.capture.blocks){
             r.confirmed=r.sent=m.confirmed;r.finalSent=0;
             if(Number.isSafeInteger(m.end)&&m.end>=0) {
@@ -3170,14 +3219,31 @@
             }
             break;
           case "prepare":
-            if(r.phase==="lobby"&&!r.project && typeof m.take==="string" && m.take.length===36 &&
-                mic?.ctx.state==="running" && mic.stream.getAudioTracks()[0].readyState==="live") {
-              r.phase="arming";r.take=m.take;
-              send(l,{kind:"armed",take:r.take});updateRoom(r);
+            if(r.phase==="lobby"&&!r.project && typeof m.take==="string" && m.take.length===36) {
+              r.phase="arming";r.take=m.take;put("podFlags","");say("");updateRoom(r);
+              try {
+                if(mic?.ctx.state!=="running"||mic.stream.getAudioTracks()[0].readyState!=="live")
+                  throw new UserError("Prüfe dein Mikrofon. Der Host kann danach erneut starten.");
+                // A writing guest acknowledges readiness only after its local
+                // project exists. A refused write cannot leave the host waiting.
+                const p=await createProject(r);
+                if(!valid(r,l)||r.phase!=="arming"||r.take!==m.take)return discardUnstarted(p);
+                r.prepared=p;
+                send(l,{kind:"armed",take:r.take});
+              } catch(err){
+                trouble(err);
+                send(l,{kind:"unavailable",take:m.take});
+                r.phase="lobby";r.take=null;updateRoom(r);
+              }
             }
             break;
           case "cancel":
-            if(r.phase==="arming"&&m.take===r.take){r.take=null;r.phase="lobby";updateRoom(r)}
+            if(r.phase==="arming"&&m.take===r.take){
+              r.take=null;r.phase="lobby";updateRoom(r);await releasePrepared(r);
+            }
+            break;
+          case "cancel-start":
+            if(r.capture&&r.take===m.take&&!r.authorized&&!r.stopping)await cancelCountdown(r);
             break;
           case "go":
             if(r.phase==="arming"&&r.take===m.take&&!r.project&&Number.isFinite(m.start)&&Math.abs(m.start-now()-r.offset)<8000){
@@ -3198,6 +3264,7 @@
           case "stop":
             if(r.capture&&m.take===r.take&&Number.isSafeInteger(m.frames)&&m.frames>=0){
               r.authorized=m.frames;
+              if(m.storageBlocked)r.blocked=storageNotice;
               if(!r.stopping) {
                 r.endFrames=m.frames;
                 await finishLocal(r,false);
@@ -3210,7 +3277,7 @@
             break;
           case "received":
             if(r.capture?.finished&&m.take===r.take&&m.blocks===r.capture.blocks){
-              r.delivered=true;r.project.complete=!r.capture.partial;r.project.live=0;
+              r.delivered=true;r.partial=r.capture.partial;r.project.complete=!r.capture.partial;r.project.live=0;
               await saveRoom(r);updateRoom(r);
             }
             break;
@@ -3227,7 +3294,7 @@
       async function startTake(r) {
         if(!r||!canStart(r))return;
         say("");
-        r.take=uid();r.phase="arming";r.committing=false;
+        r.take=uid();r.phase="arming";r.committing=false;put("podFlags","");
         updateRoom(r,true);
         if(!r.seats.size)return go(r);
         announce(r,{kind:"prepare",take:r.take});
@@ -3246,19 +3313,29 @@
         return {id,name,gain:100,muted:false,shift:0};
       }
       function saveRoom(r) {
+        const p=r.project;
         const job=r.save.then(async()=>{
-          if(r.project.live)r.project.live=Date.now();
-          await saveProject(r.project);
+          if(p.live)p.live=Date.now();
+          await saveProject(p);
         });
         r.save=job.catch(trouble);
         return job;
       }
-      async function beginCapture(r) {
+      async function releasePrepared(r) {
+        const p=r.prepared;r.prepared=null;
+        if(p)await discardUnstarted(p);
+      }
+      async function createProject(r) {
         const own=trackInfo(r.localId,r.name);
         const project={id:r.host?r.take:uid(),title:r.title,guest:!r.host,created:Date.now(),live:Date.now(),
           tracks:[own,...Array.from(r.seats.values(),s=>trackInfo(s.id,s.name))],chapters:[],complete:false};
         await saveProject(project,true);
-        if(room!==r||r.phase!=="arming")return;
+        return project;
+      }
+      async function beginCapture(r) {
+        const project=r.prepared||await createProject(r);
+        r.prepared=null;
+        if(room!==r||r.phase!=="arming")return discardUnstarted(project);
         r.project=project;
         const rec=r.capture={blocks:0,frames:0,lines:[],writes:Promise.resolve()};
         const port=mic.recorder.port;
@@ -3277,8 +3354,9 @@
               rec.blocks++;
               if(!r.host)pump(r);
             }).catch(error=>{
-              rec.failed=rec.interrupted=true;trouble(error);
-              if(!r.stopping)action(()=>r.host?stopHost(r):finishLocal(r,true))();
+              rec.failed=rec.interrupted=true;
+              // Do not await finishLocal from the write chain it must drain.
+              action(()=>storageFailure(r,error))();
             });
           };
         });
@@ -3286,7 +3364,7 @@
         r.phase="recording";updateRoom(r,true);
         // A pending power-saving prompt must never hold up the scheduled start.
         navigator.wakeLock?.request("screen").then(lock=>{
-          if(r.closed||r.stopping)lock.release().catch(()=>{});else r.wake=lock;
+          if(r.closed||r.stopping||r.capture!==rec)lock.release().catch(()=>{});else r.wake=lock;
         }).catch(()=>{});
       }
       function startWords(r) {
@@ -3309,10 +3387,62 @@
         await saveRoom(r);
         put("podFlags",label+" bei "+clock(time)+" gesetzt. Du kannst es im Editor umbenennen.");
       }
+      // Cancel only a scheduled start, never a take with an authorized timeline.
+      // Keep the admitted guests and the microphone graph alive for the next try.
+      async function discardUnstarted(p) {
+        await tx(["projects","blocks","seals"],"readwrite",tr=>{
+          const store=tr.objectStore("projects"),req=store.get(p.id);
+          req.onsuccess=()=>{
+            if(req.result?.rev!==p.rev)return tr.abort();
+            store.delete(p.id);
+            for(const t of p.tracks) {
+              tr.objectStore("blocks").delete(blocksFor(p.id,t.id));
+              tr.objectStore("seals").delete([p.id,t.id]);
+            }
+          };
+        });
+      }
+      async function cancelCountdown(r) {
+        const rec=r.capture,project=r.project;
+        r.phase="canceling";r.canceled=r.take;
+        if(r.host)announce(r,{kind:"cancel-start",take:r.take});
+        rec.sealed=true;
+        r.capture=null;r.project=null;r.take=null;
+        r.wake?.release().catch(()=>{});r.wake=null;
+        rec.speech?.cancel();mic.recorder.port.postMessage({stop:0});
+        updateRoom(r);
+        try {
+          await Promise.race([rec.flushed,new Promise(resolve=>setTimeout(resolve,1400))]);
+          await Promise.all([rec.writes,r.save]);
+          await discardUnstarted(project);
+        } finally {
+          r.start=r.endFrames=undefined;
+          r.sent=r.confirmed=r.authorized=r.finalSent=0;
+          r.committing=r.speechStarted=false;
+          r.phase="lobby";
+          for(const s of r.seats.values())s.armed=false;
+          visible("podWords",false);
+          put("podFlags","Start abgebrochen. Ihr könnt im selben Raum erneut starten.");
+          updateRoom(r,true);
+        }
+      }
+      const storageNotice="Der Host konnte nicht alles speichern. Sichere deine Gastkopie als WAV und übergib sie dem Host.";
+      async function storageFailure(r,err) {
+        if(room!==r||!r.capture)return;
+        trouble(err);
+        r.capture.interrupted=true;
+        if(r.host) {
+          r.storageBlocked=true;
+          if(!r.stopping)return stopHost(r);
+          announce(r,{kind:"stop",take:r.take,frames:r.endFrames,storageBlocked:true});
+          if(r.capture.finished)await complete(r);
+        } else if(!r.stopping)await finishLocal(r,true);
+      }
       async function stopHost(r) {
         if(!r?.host||r.stopping||!r.capture)return;
+        if(now()<r.start&&!r.capture.interrupted)return cancelCountdown(r);
         r.endFrames=Math.max(0,Math.round((now()-r.start)*RATE/1000));
-        announce(r,{kind:"stop",take:r.take,frames:r.endFrames});
+        announce(r,{kind:"stop",take:r.take,frames:r.endFrames,storageBlocked:r.storageBlocked});
         await finishLocal(r,false);
       }
       async function finishLocal(r,early) {
@@ -3340,15 +3470,21 @@
         await rec.writes;await speech;
         rec.partial=!!(early||rec.interrupted||!rec.frames||rec.frames/RATE<wall-Math.max(.28,wall*.002));
         rec.time=rec.partial?rec.frames/RATE:wall;
-        await alignEnd(r);
-        rec.finished=true;
+        try {await alignEnd(r)}
+        catch(err) {
+          rec.partial=rec.failed=true;
+          // If the cutoff itself failed, keep the backup local. Never send
+          // extra samples or words after the authorized endpoint.
+          if(!r.host&&rec.frames>r.endFrames)r.blocked="Die Gastkopie konnte nicht gekürzt werden. Prüfe sie lokal vor einer Weitergabe.";
+          await storageFailure(r,err);
+        }
         r.project.live=r.host?Date.now():0;
         r.project.complete=!r.host&&!!rec.frames&&!rec.partial;
-        await saveRoom(r);
+        try {await saveRoom(r)}
+        catch(err){rec.partial=rec.failed=true;await storageFailure(r,err)}
+        rec.finished=true;
         m.tap.stream.getTracks().forEach(t=>t.stop());
-        if(!rec.frames) {
-          say("Die Aufnahme endete ohne Tonblöcke. Prüfe deine gespeicherten Spuren und starte eine neue Folge.");
-        }
+        if(!rec.frames&&!rec.failed)say("Kein Ton gespeichert. Prüfe das Mikrofon und starte eine neue Folge.");
         if(r.host)await complete(r);
         else pump(r);
         updateRoom(r,true);
@@ -3374,7 +3510,7 @@
       }
       async function receiveBlock(r,l,data) {
         const seat=l.seat;
-        if(!seat||seat.final||!r.capture)return;
+        if(!seat||seat.final||!r.capture||r.storageBlocked)return;
         // An admitted device can send only its own contiguous timeline and
         // never beyond the host's announced recording duration.
         const cap=r.endFrames??r.authorized??0;
@@ -3385,13 +3521,14 @@
           seat.writing=addBlock(r.project.id,seat.id,n,pcm).then(()=>{
             seat.frames+=pcm.byteLength/2;seat.blocks++;
           });
-          await seat.writing;
+          try {await seat.writing}
+          catch(e){seat.writing=null;await storageFailure(r,e);return}
         } else if(n>seat.blocks)throw Error("sequence");
         send(l,{kind:"ack",take:r.take,count:seat.blocks});
       }
       async function pump(r) {
         const l=r.links.get(r.hostId),rec=r.capture;
-        if(!valid(r,l)||!l.admitted||!rec||r.delivered||r.realign||(r.stopping&&!rec.finished)||l.busy||l.dc.readyState!=="open")return;
+        if(!valid(r,l)||!l.admitted||!rec||r.delivered||r.blocked||r.realign||(r.stopping&&!rec.finished)||l.busy||l.dc.readyState!=="open")return;
         l.busy=true;
         try {
           while(r.sent<rec.blocks && r.sent-r.confirmed<16 && l.dc.bufferedAmount<192000) {
@@ -3403,7 +3540,7 @@
             if(!send(l,data))return lost(r,l);
             r.sent++;
           }
-          if(rec.finished&&r.confirmed===rec.blocks&&!r.finalSent&&rec.blocks){
+          if(rec.finished&&r.confirmed===rec.blocks&&!r.finalSent&&(rec.blocks||rec.partial)){
             // Batch long transcripts below the browser's message limit too.
             for(let pos=0;pos<rec.lines.length;pos+=3){
               const lines=rec.lines.slice(pos,pos+3).map(line=>({...line,text:line.text.slice(0,1500)}));
@@ -3417,19 +3554,22 @@
         finally{l.busy=false}
       }
       async function complete(r) {
-        if(!r.host||!r.capture?.finished||r.delivered||r.completing||[...r.seats.values()].some(s=>!s.final))return;
+        if(!r.host||!r.capture?.finished||r.delivered||r.completing||(!r.storageBlocked&&[...r.seats.values()].some(s=>!s.final)))return;
         r.completing=true;
-        r.partial=!!r.capture.partial||[...r.seats.values()].some(s=>s.partial);
+        r.partial=!!r.storageBlocked||!!r.capture.partial||[...r.seats.values()].some(s=>s.partial);
         r.project.complete=!r.partial;
         r.project.live=0;
         try {
-          await saveRoom(r);
+          if(r.storageBlocked)await Promise.allSettled([...r.seats.values()].map(s=>s.writing));
+          try{await saveRoom(r)}
+          catch(err){trouble(err);r.storageBlocked=r.partial=true;r.project.complete=false}
           r.delivered=true;
           updateRoom(r,true);
         } finally {r.completing=false}
       }
       function disposeRoom(r) {
         r.closed=true;
+        if(r.prepared)releasePrepared(r).catch(()=>{});
         for(const timer of ["heartbeat","ui","beat","reopen","redial","armTimer"])clearTimeout(r[timer]);
         r.wake?.release().catch(()=>{});
         r.capture?.speech?.cancel();
@@ -3438,11 +3578,11 @@
       }
       async function leaveRoom(editNow=false) {
         const r=room;
-        if(!r||r.phase==="arming"||r.phase==="recording"||exporting)return false;
+        if(!r||r.phase==="arming"||r.phase==="canceling"||r.phase==="recording"||exporting)return false;
         if(r.capture&&!r.capture.finished) {showToast("Die lokale Aufnahme wird noch gespeichert.");return false}
         if(r.capture&&!r.delivered&&!confirm("Noch nicht alle Spuren sind bestätigt. Beim Verlassen stoppt die Übertragung. Die bisherigen Blöcke bleiben lokal abrufbar. Jetzt verlassen?"))return false;
         if(r.host&&!r.capture&&r.links.size&&!confirm("Raum für alle schließen?"))return false;
-        if(r.project?.live){r.project.live=0;await saveRoom(r)}
+        if(r.project?.live){r.project.live=0;await saveRoom(r).catch(trouble)}
         for(const l of r.links.values()) {
           if(r.host&&r.delivered&&l.seat?.final)send(l,{kind:"received",take:r.take,blocks:l.seat.blocks});
           else send(l,{kind:r.host?"closed":"leave"});
@@ -3477,9 +3617,10 @@
       function during(e) {
         return e===edit&&e!==null;
       }
-      async function openEditor(id) {
+      async function openEditor(id,recovery=null) {
         if(room||exporting)return;
-        const p=await get("projects",id);
+        const stored=await get("projects",id);
+        const p=recovery&&stored?.rev===recovery.rev?recovery:stored;
         if(!p||activeProject(p))throw new UserError("Diese Folge ist gerade nicht verfügbar. Aktualisiere die Übersicht.");
         const meta={};
         for(const t of p.tracks)meta[t.id]=await stats(p.id,t.id);
@@ -3491,7 +3632,7 @@
         p.lines??=p.tracks.flatMap(t=>(meta[t.id].lines||[]).map(row=>({...row,track:t.id})));
         const e=edit={p,meta,position:p.from,peaks:{},writes:Promise.resolve(),saving:0};
         view("podEditor");title(p.title,"Podcast · "+stamp(p.created));
-        put("podSaved","Lokal auf diesem Gerät gespeichert");
+        put("podSaved",recovery?"Speicherproblem. Sichere die vorhandenen Spuren jetzt separat.":"Lokal auf diesem Gerät gespeichert");
         const select=$("podSpeaker");
         select.replaceChildren(new Option("Kapitel","chapter"),...p.tracks.map(t=>new Option(tagFor(p,t),t.id)));
         $("podText").value="";

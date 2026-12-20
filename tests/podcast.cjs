@@ -12,6 +12,7 @@ const live = process.argv.includes("--live")
 const file = process.argv.includes("--file")
 const base = process.env.PODCAST_URL || (file ? pathToFileURL(html).href : web)
 const output = process.env.PODCAST_OUTPUT || fs.mkdtempSync(path.join(os.tmpdir(),"podcast-"))
+fs.mkdirSync(output,{recursive:true})
 const sockets = new Map(), errors = []
 function signalling(ws) {
   const id = new URL(ws.url()).searchParams.get("id")
@@ -62,10 +63,29 @@ async function participant(browser, freq, url=base, width=1200) {
   return p
 }
 async function download(p,selector,filename) {
-  const [d]=await Promise.all([p.waitForEvent('download',{timeout:35000}),p.click(selector)])
+  // For a large ZIP use the browser's real FileSystemWritableFileStream
+  // with an isolated OPFS target in place of an unattended native dialog.
+  const stream=selector==="#podZip"&&process.argv.includes("--stream")
+  if(stream)await p.evaluate(()=>{
+    window.showSaveFilePicker=async({suggestedName})=>{
+      const dir=await navigator.storage.getDirectory()
+      window.saved=await dir.getFileHandle(suggestedName,{create:true})
+      return window.saved
+    }
+  })
+  if(stream){
+    await p.click(selector)
+    await p.waitForFunction(()=>document.querySelector("#podSaved").textContent.startsWith("Export erstellt")||!document.querySelector("#podError").hidden,null,{timeout:210000})
+    assert.equal(await p.isVisible("#podError"),false,await p.innerText("#podError"))
+    assert.ok(await p.evaluate(()=>!!window.saved),"use --full and PODCAST_EXTRA_SECONDS=600 with --stream")
+  }
+  const [d]=await Promise.all([p.waitForEvent('download',{timeout:120000}),stream?p.evaluate(async()=>{
+    const link=document.createElement("a")
+    link.href=URL.createObjectURL(await saved.getFile());link.download=saved.name;link.click()
+  }):p.click(selector)])
   await d.saveAs(path.join(output,filename||d.suggestedFilename()))
   assert.equal(await d.failure(),null)
-  return fs.readFileSync(await d.path())
+  if(selector!=="#podZip")return fs.readFileSync(await d.path())
 }
 async function setup(p,name,join) {
   if(await p.isVisible("#soloStudio"))await p.click("#podMode")
@@ -196,8 +216,9 @@ async function main(){
   const guests=[]
   let host
   try{
-    host=await participant(wkHost?wk:b,freqs[0])
-    await host.click("#podMode")
+    host=await participant(wkHost?wk:b,freqs[0],base+"#podcast")
+    await host.waitForSelector("#podLobby:visible")
+    assert.equal(await host.getAttribute("#podHostChoice","aria-pressed"),"true")
     await host.fill("#podTitle","Folge Alpha")
     if(full)await layout(host,"lobby")
     await setup(host,"Teststimme Eins")
@@ -243,6 +264,7 @@ async function main(){
       await host.waitForFunction(()=>document.querySelector('#podPeople .p-strip:last-child [data-seat-state]').textContent==='Stumm')
       await host.waitForTimeout(900)
       await guest.click("#podMute")
+      await host.waitForTimeout(1000)
     }
     if(cut) {
       const guest=guests[0]
@@ -252,6 +274,17 @@ async function main(){
       await guest.waitForSelector("#podMute:visible")
       await host.waitForTimeout(1800)
       console.log("Wieder verbunden",await heads(host))
+    }
+    const pause=Number(process.env.PODCAST_EXTRA_SECONDS || 0)
+    if(pause>0){
+      const samples=[]
+      for(let elapsed=0;elapsed<pause;elapsed+=10) {
+        await host.waitForTimeout(Math.min(10,pause-elapsed)*1000)
+        const rows=await Promise.all(guests.map(page=>page.locator("#podPeople [data-progress]").first().evaluate(el=>({description:el.textContent,n:Number(el.dataset.confirmed)}))))
+        console.log("Übertragung",await host.innerText("#podTime"),rows.map(row=>row.description).join(" / "))
+        samples.push(rows.map(row=>row.n))
+      }
+      for(let n=1;n<samples.length;n++)assert.ok(samples[n].every((v,i)=>v>samples[n-1][i]))
     }
     await host.click("#podStop")
     await host.waitForSelector("#podEditNow:visible",{timeout:30000})

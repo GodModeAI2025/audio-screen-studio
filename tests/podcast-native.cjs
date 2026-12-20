@@ -1,6 +1,6 @@
 // Optional isolated Chrome speech-package check, using two German TTS fixtures.
 const {chromium}=require('playwright')
-const {setup,admit,waitReady,download,base}=require('./podcast.cjs')
+const {setup,admit,waitReady,download}=require('./podcast.cjs')
 const path=require('node:path'),os=require('node:os'),fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
 const assert=require('node:assert/strict')

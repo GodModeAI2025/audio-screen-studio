@@ -18,9 +18,8 @@ def wav(file_bytes):
     return array.array("h", pcm)
 
 
-def tones(data, frequencies):
-    # Inspect the beginning of the take, before the optional disconnect and mute.
-    x = data[7200:min(len(data), 31200)]
+def tones(data, frequencies, start=7200):
+    x = data[start:start+24000]
     assert len(x) >= 12000
     levels = []
     for frequency in frequencies:
@@ -56,6 +55,16 @@ def verify(path, frequencies):
             print(name, len(data), levels)
             assert levels[index] > .1
             assert all(v < .005 for i, v in enumerate(levels) if i != index)
+            # Sample the end and the duration. A guest muted for 900 ms must
+            # have local silence, leaving the other tracks intact.
+            for pos in [len(data)-31200, *range(480000, len(data)-31200, 480000)]:
+                window = tones(data, frequencies, pos)
+                assert window[index] > .085, (name, pos, window)
+                assert all(v < .006 for i, v in enumerate(window) if i != index)
+            if len(frequencies) == 4:
+                silence = sum(max(map(abs, data[s:s+2400])) == 0
+                              for s in range(48000, min(len(data)-2400, 192000), 2400))
+                assert (silence >= 12 if index == 3 else silence == 0), (name, silence)
         mp3 = decode_mp3(archive.read("Gesamtmix.mp3"))
         assert abs(len(mix)-len(mp3)) <= 3000
         for label, data in [("WAV", mix), ("MP3", mp3)]:

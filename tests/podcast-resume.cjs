@@ -1,9 +1,7 @@
 // Terminal checks for interrupted recordings, a disconnected guest and recovery from a local copy.
 const {chromium,webkit}=require("playwright")
-const {setup,admit,waitReady,participant,errors,download,output}=require("./podcast.cjs")
+const {setup,admit,waitReady,participant,errors,download}=require("./podcast.cjs")
 const assert=require("node:assert/strict")
-const path=require("node:path")
-const fs=require("node:fs")
 async function data(p) {
   return p.evaluate(async()=>{
     function done(r){return new Promise((ok,fail)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)})}
