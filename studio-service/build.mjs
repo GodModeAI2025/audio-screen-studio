@@ -1,6 +1,7 @@
+import {notices} from './notices.mjs';
 import {build} from 'esbuild';
-import {mkdir,readFile,writeFile,copyFile,readdir} from 'node:fs/promises';
-import {join,dirname,basename} from 'node:path';
+import {mkdir,copyFile} from 'node:fs/promises';
+import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 process.chdir(dirname(fileURLToPath(import.meta.url)));
 await mkdir('dist',{recursive:true});
@@ -18,12 +19,4 @@ for(const name of ['client','call']){
     }
   }
 }
-let text='AufnahmeStudio · Drittanbieter des Medienfensters\n';
-for (const name of [...bundles].sort()){
-  const pkg=join('node_modules',name),info=JSON.parse(await readFile(join(pkg,'package.json'),'utf8'));
-  const license=(await readdir(pkg)).find(x=>/^LICEN[CS]E(\..+)?$/i.test(basename(x)));
-  if(!license)throw Error('Fehlender Lizenztext '+name);
-  text+='\n\n'+name+' '+info.version+' · '+info.license+' · https://www.npmjs.com/package/'+name+'\n\n'+await readFile(join(pkg,license),'utf8');
-}
-for(const name of ['dist/Bridge/Lizenzen.txt','dist/Lizenzen.txt'])await writeFile(name,text);
-console.log('Studio-Fenster und Gästezugang mit '+bundles.size+' Lizenztexten gebaut.');
+await notices(bundles);
