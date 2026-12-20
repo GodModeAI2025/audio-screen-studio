@@ -16,11 +16,21 @@ Mit [AufnahmeStudio](https://godmodeai2025.github.io/audio-screen-studio/) nimms
 
 - Der Raum braucht eine Internetverbindung. Erst beim Öffnen oder Beitreten verwendet die App PeerJS Cloud zur Vermittlung und Google STUN zur Verbindungssuche. Diese Dienste erhalten Netzwerkdaten. Ton und Spurendaten laufen über verschlüsselte WebRTC-Verbindungen. Die App hat keinen zentralen Aufnahmespeicher. Wer Zugriff auf die Browserdaten hat, kann auf die lokalen Aufnahmen zugreifen.
 - Wenn der Beitritt scheitert, prüft den Code und versucht es mit Chrome auf mindestens einem Gerät. Für manche Netze und Browserpaare braucht ihr einen eigenen [TURN-Server](https://webrtc.org/getting-started/turn-server). Tragt die Angaben vor dem Beitritt unter **Verbindung und Datenschutz** ein. Der Link enthält keine TURN-Zugangsdaten.
-- Lasst die Fenster während der Aufnahme geöffnet und die Geräte entsperrt. Bei einem Verbindungsabbruch läuft die Gastaufnahme im selben Fenster bis zu 60 Sekunden lokal weiter. Die App versucht, fehlende Abschnitte nachzusenden. Schließen oder Neuladen beendet die laufende Verbindung. Nach einem unerwarteten Ende kann die lokale Folge noch rund 30 Sekunden als aktiv erscheinen. Wählt dann **Status prüfen**.
+- Lasst die Fenster während der Aufnahme geöffnet und die Geräte entsperrt. Bei einem Verbindungsabbruch läuft die Gastaufnahme im selben Fenster bis zu 60 Sekunden lokal weiter. Die App versucht, fehlende Abschnitte nachzusenden. Schließen oder Neuladen beendet die laufende Verbindung. Ohne Web Locks kann die lokale Folge nach einem unerwarteten Ende noch rund 30 Sekunden als aktiv erscheinen. Wählt dann **Status prüfen**.
 - Fehlt eine Gastspur, wählt der Gast **Meine Spur als WAV sichern** oder später **Gastspur sichern**. Der Gast übergibt die Datei auf einem vereinbarten Weg an den Host. Dort kann **Gastkopie einsetzen** eine unterbrochene Spur ersetzen. Bei längeren Unterbrechungen vor der Weitergabe das tatsächliche Ende prüfen. Das ZIP kennzeichnet fehlende oder unterbrochene Spuren.
 - Die Aufzeichnung benötigt rund **346 MB pro Stunde und Stimme** mit 48 kHz, 16 Bit, Mono. Bei vier Stimmen sind das rund **1,38 GB pro Stunde** beim Host plus Speicher für den Export. Die Schätzung im Raum basiert auf der Browserauskunft. Speichere wichtige Folgen zusätzlich als Datei, bevor du Browserdaten löschst oder das Gerät wechselst.
 - Texte entstehen nur für Personen mit eingeschalteter, unterstützter Spracherkennung oder durch manuelle Ergänzungen. Im Modus **Solo** kannst du eine exportierte WAV später separat transkribieren.
 
+
+## Nach einer Unterbrechung
+
+**Solo** · Öffne die Seite im selben Browserprofil. Sobald der Browser den ersten Medienabschnitt geliefert und gespeichert hat, kann unter **Unterbrochene Aufnahmen** eine Teilaufnahme erscheinen. Wähle **Wiederherstellen** für die Bibliothek. Mit **Datei retten** kannst du zuerst die unveränderten Abschnitte herunterladen. **Verwerfen** entfernt sie nach Rückfrage. Wird die Aufnahme in einem anderen Tab noch geschrieben, lässt sie sich dort nicht übernehmen. Ohne Web Locks warte mindestens 30 Sekunden und öffne die Seite erneut.
+
+Höre die Teilaufnahme bis zum Ende ab. Der letzte Abschnitt oder das letzte Wort kann fehlen. Bei unterstützten WebM-Dateien kannst du im Editor **Abgeschlossene WebM-Kopie speichern** wählen. Dabei bleiben die ursprünglichen Bytes in der Bibliothek erhalten. Andere Container können je nach Browser unvollständig oder unspielbar sein.
+
+**Podcast** · Öffne beim Host die gespeicherte Folge erneut. Prüfe alle Spuren und die Kapitel. Bereits vollständig geschriebene Abschnitte bleiben auf diesem Gerät. Eine abgebrochene Aufnahme kann als **unterbrochen** oder **unvollständig** erscheinen. Bitte die Gäste um ihre lokalen WAV-Kopien, falls Abschnitte fehlen. Das neue Fenster startet weder das Mikrofon noch eine Konferenz automatisch.
+
+Die lokalen Kopien brauchen freien Speicherplatz. Die Abschnitte und die fertige Datei können vorübergehend gleichzeitig Platz belegen. Bei einer Warnung stoppe die Aufnahme, sichere sie als Datei und prüfe sie, bevor du den Tab schließt.
 
 ## Im Modus Solo Sprache in Text umwandeln
 
@@ -72,3 +82,7 @@ WebMCP ist deaktiviert.
 ## Prüfung und Lizenz
 
 Siehe [Browserprüfungen](docs/TESTS.md), [Architektur](docs/ARCHITEKTUR.md) und [MIT-Lizenz](LICENSE). Der eingebettete MP3-Encoder hat [eigene Lizenzbedingungen und Quelltexte](docs/lamejs/README.md).
+
+## Quellen und Lizenzen
+
+Über **Quellen & Lizenzen** findest du die Lizenztexte auch in der heruntergeladenen HTML-Datei. Das [Quellenverzeichnis](docs/QUELLEN.md) trennt eingebettete Bestandteile, Referenzen, Dienste und Prüfwerkzeuge. Die [Testanleitung](docs/TESTS.md) erklärt die Prüfungen zur Wiederherstellung und zur Offline-Ansicht.
