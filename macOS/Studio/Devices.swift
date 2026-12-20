@@ -105,6 +105,15 @@ final class Microphone:@unchecked Sendable {
         engine.prepare()
         try engine.start()
     }
+    var latencyNote:String? {
+        guard monitors,engine.isRunning else{return nil}
+        func describe(_ time:TimeInterval)->String{
+            guard time.isFinite,time>0 else{return "unbekannt"}
+            return (time*1000).formatted(.number.precision(.fractionLength(1)))+" ms"
+        }
+        let input=describe(engine.inputNode.presentationLatency),output=describe(engine.outputNode.presentationLatency)
+        return "Gerätelatenz laut Core Audio · Eingang \(input), Ausgang \(output). Die Gesamtverzögerung beim Mithören kann höher sein."
+    }
     func silence(_ value:Bool){
         asMute(buffer.ptr,value)
         if monitors{engine.mainMixerNode.outputVolume=value ? 0:0.65}

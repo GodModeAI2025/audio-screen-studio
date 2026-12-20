@@ -10,5 +10,6 @@ void asDestroy(ASRing *ring);
 void asMute(ASRing *ring, bool muted);
 uint32_t asPush(ASRing *ring, const float *samples, uint32_t count, int64_t sampleTime);
 uint32_t asPop(ASRing *ring, float *to, uint32_t capacity);
+uint32_t asBuffered(ASRing *ring);
 uint64_t asDropped(ASRing *ring);
 #endif

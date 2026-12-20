@@ -75,6 +75,7 @@ struct Prompt:Codable,Equatable {
     var microphones=[DeviceChoice]()
     var cameras=[DeviceChoice]()
     var chosenMicrophone=""
+    var latencyNote:String?
     var monitor=Monitor()
     var remote:CallBridge?
     var invitation=""
@@ -217,6 +218,7 @@ struct Prompt:Codable,Equatable {
                     guard let self else{return}
                     refreshDevices()
                     guard preview && !testMode else{return}
+                    latencyNote=engine.latencyNote()
                     let active=engine.selectedDevices()
                     let unplugged=disconnected && removed != nil && (active.mic==removed || active.camera==removed)
                     if unplugged || (!active.mic.isEmpty && !microphones.contains(where:{$0.id==active.mic})) {
@@ -317,7 +319,7 @@ struct Prompt:Codable,Equatable {
     func previewNow() async throws {
         if preview {
             try checkStudio(!sessionOpen,"Beende zuerst das Studio.")
-            preview=false;monitor=Monitor()
+            preview=false;monitor=Monitor();latencyNote=nil
             await engine.close();status="Bereit für die Vorschau";return
         }
         try StudioPaths.writable(journal.root)
@@ -327,6 +329,7 @@ struct Prompt:Codable,Equatable {
         #else
         try await engine.prepare(preset)
         #endif
+        latencyNote=engine.latencyNote()
         chosenMicrophone=preset.mic
         preview=true;muted=false;status="Vorschau · nur bei dir"
     }
@@ -334,6 +337,7 @@ struct Prompt:Codable,Equatable {
         guard preview else{return}
         var next=preset;next.mic=id
         try await engine.switchTo(next)
+        latencyNote=engine.latencyNote()
         preset=next;chosenMicrophone=id;try journal.save("preset",next)
     }
 }

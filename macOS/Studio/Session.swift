@@ -217,7 +217,7 @@ extension StudioModel {
         currentStudio=nil;liveState=nil;accepted=false
         flags=Self.offlineTools
         recordingScreen=false;ready=false;invitation="";promptActive=false;scrolling=false
-        preview=false;monitor=Monitor();allowControl=false;muted=false
+        preview=false;monitor=Monitor();latencyNote=nil;allowControl=false;muted=false
         await engine.close()
         status="Bereit für die Vorschau"
     }

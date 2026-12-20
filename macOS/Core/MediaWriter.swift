@@ -36,21 +36,51 @@ final class PCMConverter {
     func pcm(_ mono:[Float])throws->Data{
         guard !mono.isEmpty else{return Data()}
         if input.sampleRate==output.sampleRate{return Self.encode(mono)}
-        let count=AVAudioFrameCount(mono.count)
-        guard let source=AVAudioPCMBuffer(pcmFormat:input,frameCapacity:count),
-              let target=AVAudioPCMBuffer(pcmFormat:output,frameCapacity:AVAudioFrameCount(Double(count)*output.sampleRate/input.sampleRate)+256)
+        guard let target=AVAudioPCMBuffer(pcmFormat:output,frameCapacity:4096)
         else{throw StudioError("Zu wenig Speicher für die Tonspur.")}
-        source.frameLength=count
-        source.floatChannelData![0].update(from:mono,count:mono.count)
-        var used=false
-        var error:NSError?
-        let status=converter.convert(to:target,error:&error){_,flag in
-            if used {flag.pointee = .noDataNow;return nil}
-            used=true;flag.pointee = .haveData;return source
+        var position=0
+        var data=Data()
+        while true{
+            var issue:NSError?
+            target.frameLength=0
+            let status=converter.convert(to:target,error:&issue){[input] requested,flag in
+                let count=min(mono.count-position,Int(requested))
+                guard count>0 else{flag.pointee = .noDataNow;return nil}
+                guard let part=AVAudioPCMBuffer(pcmFormat:input,frameCapacity:AVAudioFrameCount(count))else{
+                    flag.pointee = .noDataNow;return nil
+                }
+                part.frameLength=AVAudioFrameCount(count)
+                mono.withUnsafeBufferPointer{part.floatChannelData![0].update(from:$0.baseAddress!+position,count:count)}
+                position+=count
+                flag.pointee = .haveData
+                return part
+            }
+            if let issue{throw issue}
+            try checkStudio(status != .error,"Abtastrate konnte nicht gewandelt werden.")
+            data.append(Self.encode(UnsafeBufferPointer(start:target.floatChannelData![0],count:Int(target.frameLength))))
+            if status == .inputRanDry || target.frameLength==0{break}
         }
-        if let error{throw error}
-        try checkStudio(status != .error,"Abtastrate konnte nicht gewandelt werden.")
-        return Self.encode(UnsafeBufferPointer(start:target.floatChannelData![0],count:Int(target.frameLength)))
+        try checkStudio(position==mono.count,"Eingabepuffer nicht vollständig gelesen.")
+        return data
+    }
+    func finish()throws->Data{
+        guard input.sampleRate != output.sampleRate else{return Data()}
+        defer{converter.reset()}
+        guard let target=AVAudioPCMBuffer(pcmFormat:output,frameCapacity:8192)else{throw StudioError("Kein Speicher zum Abschließen der Tonspur.")}
+        var data=Data()
+        while true{
+            target.frameLength=0
+            var error:NSError?
+            let state=converter.convert(to:target,error:&error){_,flag in
+                flag.pointee = .endOfStream
+                return nil
+            }
+            if let error{throw error}
+            try checkStudio(state != .error,"Die Tonspur konnte nicht abgeschlossen werden.")
+            data.append(Self.encode(UnsafeBufferPointer(start:target.floatChannelData![0],count:Int(target.frameLength))))
+            if state == .endOfStream || target.frameLength==0{break}
+        }
+        return data
     }
     static func encode<C:Collection>(_ floats:C)->Data where C.Element==Float{
         floats.map{ s in Int16((min(1,max(-1,s.isFinite ? s:0))*32767).rounded()).littleEndian }

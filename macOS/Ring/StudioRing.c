@@ -48,6 +48,11 @@ uint32_t asPush(ASRing *r, const float *samples, uint32_t count, int64_t sampleT
     atomic_store_explicit(&r->head,head+n,memory_order_release);
     return n;
 }
+// Snapshot from the single consumer at a take, mute or device boundary.
+uint32_t asBuffered(ASRing *r) {
+    const uint64_t tail=atomic_load_explicit(&r->tail,memory_order_relaxed);
+    return (uint32_t)(atomic_load_explicit(&r->head,memory_order_acquire)-tail);
+}
 uint32_t asPop(ASRing *r, float *to, uint32_t capacity) {
     const uint64_t tail=atomic_load_explicit(&r->tail,memory_order_relaxed);
     const uint32_t available=(uint32_t)(atomic_load_explicit(&r->head,memory_order_acquire)-tail);

@@ -110,6 +110,9 @@ struct Presets:View {
                 }
                 Toggle("Mithören mit Kopfhörern",isOn:$model.preset.monitor).toggleStyle(.checkbox)
             }.disabled(model.preview || model.busy)
+            if let timing=model.latencyNote{
+                Label(timing,systemImage:"headphones").font(.callout).foregroundStyle(.secondary)
+            }
             if model.preview{Text("Beende die Vorschau, um die Geräte zu ändern.").foregroundStyle(.secondary).font(.callout)}
             TextField("Studiomarke (optional)",text:$model.preset.branding).textFieldStyle(.roundedBorder).onChange(of:model.preset.branding){_,s in model.preset.branding=String(s.prefix(36))}
             Text("Die Vorschau speichert deine Geräteauswahl. Mithören bleibt beim nächsten App-Start aus.").font(.callout).foregroundStyle(.secondary)
@@ -229,6 +232,9 @@ struct SessionView:View{
                 Button("Systemstandard"){model.job{try await model.changeMic("")}}
                 ForEach(model.microphones){d in Button(d.name){model.job{try await model.changeMic(d.id)}}}
             }.disabled(model.testMode || model.busy)
+            if let timing=model.latencyNote{
+                Label(timing,systemImage:"headphones").font(.callout).foregroundStyle(.secondary)
+            }
             Button("Skript bearbeiten",systemImage:"text.alignleft"){model.area = .planner}.disabled(!model.flags.contains("planner"))
             if let t=model.takes.first(where:{$0.id==model.recordID}){
                 Label("\(t.total) Abschnitte lokal",systemImage:"internaldrive")

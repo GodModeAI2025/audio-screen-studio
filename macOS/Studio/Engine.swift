@@ -131,6 +131,10 @@ final class StudioEngine:@unchecked Sendable {
         }
         throw StudioError("Kein Signal vom Audiogerät. Prüfe Gerät, Freigabe und Systemton.")
     }
+    func latencyNote()->String?{
+        let mic=queue.sync{audio}
+        return mic?.latencyNote
+    }
     func selectedDevices()->(mic:String,camera:String){
         queue.sync{(audio?.deviceID ?? "",camera?.deviceID ?? "")}
     }
@@ -138,9 +142,9 @@ final class StudioEngine:@unchecked Sendable {
         let mic=try Microphone(preset:preset,initiallyMuted:true)
         let adapt=try PCMConverter(from:mic.rate,to:Double(preset.rate))
         try await waitForInput(mic)
-        let old=queue.sync{()->Microphone? in
+        let old=try queue.sync{()throws->Microphone? in
             let previous=audio
-            drain()
+            try boundary()
             previous?.silence(true)
             mic.silence(muted)
             audio=mic;converter=adapt;lastDrops=asDropped(mic.buffer.ptr)
@@ -154,9 +158,32 @@ final class StudioEngine:@unchecked Sendable {
     }
     func mute(_ on:Bool){
         queue.sync{
+            guard on != muted else{return}
+            if on{audio?.silence(true)}
+            do{try boundary()}catch{fault(error.localizedDescription)}
             muted=on
-            audio?.silence(on)
-            if on{liveBytes=Data()}
+            if !on{audio?.silence(false)}
+            liveBytes=Data()
+        }
+    }
+    // Consume every block already delivered, not just the first 8192
+    // frames. Avoid chasing newly arriving audio across this boundary.
+    private func boundary()throws{
+        guard let mic=audio,let converter else{return}
+        var left=asBuffered(mic.buffer.ptr)
+        var frames=[Float](repeating:0,count:8192)
+        while left>0{
+            let count=asPop(mic.buffer.ptr,&frames,min(left,8192))
+            try checkStudio(count>0,"Die Mikrofonspur ist unvollständig.")
+            left-=count
+            lastInput=ticksUs()
+            try feed(converter.pcm(Array(frames.prefix(Int(count)))))
+        }
+        try feed(converter.finish())
+        let losses=asDropped(mic.buffer.ptr)
+        if losses>lastDrops{
+            lastDrops=losses
+            if current != nil {throw StudioError("Das Mikrofon hat Audiodaten verloren. Die gesicherten Abschnitte bleiben erhalten.")}
         }
     }
     private func drain(){
@@ -195,7 +222,7 @@ final class StudioEngine:@unchecked Sendable {
         try StudioPaths.writable(store.root)
         try queue.sync {
             try checkStudio(current==nil && preview && !broken,"Starte zuerst die Gerätevorschau.")
-            drain()
+            try boundary()
             try checkStudio(!broken,"Kein Tonsignal.")
             try store.start(room,id:id,title:title,start:start)
             current=id
@@ -210,7 +237,7 @@ final class StudioEngine:@unchecked Sendable {
         let stamp=ticksUs()
         let id=queue.sync{()->String? in
             guard let id=current else{return nil}
-            drain()
+            do{try boundary()}catch{reasons.append(error.localizedDescription)}
             do{try pcm?.finish()}catch{reasons.append(error.localizedDescription)}
             current=nil;pcm=nil
             return id
