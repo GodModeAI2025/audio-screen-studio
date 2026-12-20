@@ -46,8 +46,12 @@ enum StudioPaths {
     static func writable(_ url: URL, reserve:Int64 = 2_000_000_000) throws {
         let keys:Set<URLResourceKey>=[.volumeAvailableCapacityForImportantUsageKey,.volumeAvailableCapacityKey]
         let stats=try url.resourceValues(forKeys:keys)
-        let free=stats.volumeAvailableCapacityForImportantUsage ?? stats.volumeAvailableCapacity.map(Int64.init) ?? 0
-        try checkStudio(free >= reserve,"Weniger als 2 GB verfügbar. Aufnahme angehalten. Gesicherte Teile bleiben erhalten.")
+        let possible=[stats.volumeAvailableCapacityForImportantUsage,stats.volumeAvailableCapacity.map(Int64.init)]
+        try checkCapacity(possible.compactMap{$0}.min() ?? 0,reserve:reserve)
+    }
+    static func checkCapacity(_ free:Int64,reserve:Int64=2_000_000_000)throws {
+        try checkStudio(free>=2_000_000_000,"Weniger als 2 GB verfügbar. Die bisherigen Abschnitte bleiben gesichert.")
+        try checkStudio(free>=reserve,"Der Vorgang würde zu wenig Platz für die Aufnahme lassen. Bitte Speicher freigeben.")
     }
 }
 
@@ -96,6 +100,7 @@ struct Person: Codable, Identifiable, Sendable {
     var complete:Int?
     var interrupted:Int?
     var online:Bool?
+    var mediaReady:Bool?
     var consent:Int?
     var admitted:Int?
 }
@@ -109,6 +114,8 @@ struct Manifest: Codable, Identifiable, Sendable {
     let complete:Bool
     let people:[Person]
     var chunks:[Part]?
+    var finalized:Bool {stop != nil && !people.isEmpty && people.allSatisfy{$0.complete==1}}
+    var incompleteNames:[String]{people.filter{$0.interrupted==1}.map(\.name)}
 }
 struct Take: Codable, Identifiable, Sendable {
     let id:String

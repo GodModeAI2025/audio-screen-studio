@@ -40,6 +40,11 @@ import SwiftUI
     let model:StudioModel
     let control:LocalControl
     init(){
+        #if DEBUG
+        if CommandLine.arguments.contains("--studio-test") && ProcessInfo.processInfo.environment["STUDIO_TEST_ROOT"] != nil {
+            NSApplication.shared.setActivationPolicy(.accessory)
+        }
+        #endif
         do{
             control=try LocalControl{try await StudioModel.command($0)}
             model=try StudioModel(journal:Journal(StudioPaths.root()))

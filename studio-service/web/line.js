@@ -41,11 +41,13 @@ export class Line {
       switch(msg.event){
       case 'state':
         this.snapshot=msg.data;
-        this.attempts=0;
         this.connected=true;
         this.state(msg.data);
         if(msg.data.waiting)this.status('waiting','Die Leitung lässt dich ein.');
-        else if(!this.boot)this.boot=this.start(socket).catch(e=>this.fail(socket,e));
+        else {
+          if(!this.boot)this.boot=this.start(socket).catch(e=>this.fail(socket,e));
+          this.checkMedia(socket);
+        }
         break;
       case 'added': if(this.recv)this.consume(msg.data,socket).catch(e=>this.fail(socket,e));break;
       case 'removed': this.remove(msg.data.id);break;
@@ -64,6 +66,26 @@ export class Line {
       }
     };
   }
+  checkMedia(socket){
+    if(socket!==this.socket||!this.connected||this.finished)return;
+    const me=this.snapshot?.people?.find(p=>p.id===this.snapshot.me);
+    const ok=!!me?.mediaReady;
+    if(ok===this.flowing)return;
+    this.flowing=ok;
+    clearTimeout(this.mediaTimeout);
+    if(ok){
+      this.attempts=0;
+      this.status('ready','Im Studio.');
+    }else{
+      this.status('connecting','Ton und Bild werden verbunden …');
+      this.mediaTimeout=setTimeout(()=>{
+        if(!this.flowing&&socket===this.socket&&this.connected&&!this.finished){
+          this.status('offline','Kein Medienempfang. Prüfe das Netz und den Medienport. Neuer Versuch …');
+          socket.close();
+        }
+      },15000);
+    }
+  }
   fail(socket,err){
     if(socket===this.socket && !this.finished){
       this.status('error',err.message||'Die Medienverbindung ist gestört.');
@@ -71,6 +93,8 @@ export class Line {
     }
   }
   reset(){
+    clearTimeout(this.mediaTimeout);
+    this.flowing=undefined;
     this.connected=false;
     for(const p of this.wait.values()){clearTimeout(p.timer);p.reject(new Error('Verbindung getrennt.'))}
     this.wait.clear();
@@ -116,7 +140,7 @@ export class Line {
     const remote=await this.rpc('list');
     for(const event of remote)await this.consume(event,socket);
     for(const [name,track] of this.inputs)await this.publish(name,track);
-    if(this.socket===socket&&this.connected)this.status('ready','Im Studio.');
+    this.checkMedia(socket);
   }
   async set(name,track){
     const old=this.pubs.get(name);

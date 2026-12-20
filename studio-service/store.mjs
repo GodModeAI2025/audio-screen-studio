@@ -200,8 +200,11 @@ export class Archive {
     const e=this.entry(m,take);
     check(e.stop!==null,409,'Die Sitzung läuft noch.');
     const totals=this.list('SELECT track,count(*) n,sum(size) bytes FROM chunks WHERE take=? AND member=? GROUP BY track',take,m.id);
-    check(Array.isArray(a.tracks)&&totals.length===a.tracks.length&&totals.length>0&&totals.every(t=>a.tracks.some(c=>t.track===c.track&&t.bytes===c.bytes&&t.n===c.n)),409,'Die Aufnahme ist unvollständig.');
-    check(e.kind==='asset'||totals.some(t=>t.track==='audio'),409,'Tonspur fehlt.');
+    // A crash before the first durable microphone block is still a final,
+    // interrupted take. It must not block retrieval of everyone else's tracks.
+    const partial=a.interrupted===true&&e.kind==='record';
+    check(Array.isArray(a.tracks)&&totals.length===a.tracks.length&&(partial||totals.length>0)&&totals.every(t=>a.tracks.some(c=>c&&t.track===c.track&&t.bytes===c.bytes&&t.n===c.n)),409,'Die Aufnahme ist unvollständig.');
+    check(partial||e.kind==='asset'||totals.some(t=>t.track==='audio'),409,'Tonspur fehlt.');
     this.run('UPDATE participants SET complete=1, interrupted=max(interrupted,?) WHERE take=? AND member=?',a.interrupted===true?1:0,take,m.id);
     return {complete:true};
   }

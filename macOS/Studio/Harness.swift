@@ -78,13 +78,28 @@ import WebKit
         try checkStudio(pcm.length==14_400,"Schnitt hat nicht genau 14.400 Samples.")
         model.currentTake=nil
     }
+    func script(_ op:String)async throws->String{
+        // Never address another application or request Automation privileges.
+        try await Task.detached{
+            let command=NSAppleEventDescriptor(eventClass:0x41755374,eventID:0x446F4974,
+                targetDescriptor:NSAppleEventDescriptor(processIdentifier:getpid()),returnID:AEReturnID(kAutoGenerateReturnID),transactionID:AETransactionID(kAnyTransactionID))
+            command.setParam(NSAppleEventDescriptor(string:op),forKeyword:keyDirectObject)
+            let reply=try command.sendEvent(options:[.waitForReply,.neverInteract],timeout:4)
+            guard let text=reply.paramDescriptor(forKeyword:keyDirectObject)?.stringValue else{
+                throw StudioError(reply.paramDescriptor(forKeyword:keyErrorString)?.stringValue ?? "Keine AppleScript-Antwort.")
+            }
+            return text
+        }.value
+    }
     func run()async{
         do{
             try await wait("Start"){NSApp.windows.contains(where:{$0.isVisible && $0.canBecomeMain})}
             if CommandLine.arguments.contains("--studio-call-test") {
                 try await conference()
                 try write("success")
-                NSApp.terminate(nil)
+                // Deliver Quit like an AppKit menu event, outside this Swift
+                // task, so terminateLater can wait for an outstanding export.
+                NSApp.perform(#selector(NSApplication.terminate(_:)),with:nil,afterDelay:0)
                 return
             }
             try await Task.sleep(for:.milliseconds(720))
@@ -110,9 +125,13 @@ import WebKit
             try await model.previewNow()
             model.accepted=true
             try await model.open()
+            try checkStudio(try await script("status")=="idle audible open","AppleScript-Status stimmt nicht.")
             try write("locked")
             try await flag("release")
             model.allowControl=true
+            try checkStudio(try await script("mute")=="idle muted open","AppleScript-Mikrofon stimmt nicht.")
+            try checkStudio(try await script("unmute")=="idle audible open","AppleScript-Mikrofon bleibt stumm.")
+            print("AppleEvent AuStDoIt · Status, Mikrofon aus und Mikrofon an bestätigt")
             try write("ready")
             try await wait("CLI-Start"){model.isRecording}
             let first=model.recordID!
@@ -159,7 +178,7 @@ import WebKit
             try checkStudio(model.lastFailure.isEmpty,model.lastFailure)
             await model.leave()
             try write("success")
-            NSApp.terminate(nil)
+            NSApp.perform(#selector(NSApplication.terminate(_:)),with:nil,afterDelay:0)
         }catch{
             try? write("failure",error.localizedDescription)
             FileHandle.standardError.write(Data("Harness · \(error.localizedDescription)\n".utf8))
@@ -174,6 +193,20 @@ extension StudioHarness {
     func conference() async throws{
         let env=ProcessInfo.processInfo.environment
         guard let origin=env["TEST_SERVICE"],origin.hasPrefix("http://127.0.0.1:"),let key=env["TEST_KEY"] else{throw StudioError("Lokaler Testdienst fehlt.")}
+        if let prior=env["TEST_RESTORE_KEY"] {
+            // In Debug the integration runner supplies the synthetic room key
+            // over an ephemeral pipe instead of touching the user's keychain.
+            guard let room=try model.journal.rooms().first,room.origin==origin,let t=try model.journal.takes().first else{throw StudioError("Kein Testprojekt zum Wiederherstellen.")}
+            try checkStudio(t.interrupted && !model.preview && !model.isRecording,"Keine sichere Wiederherstellung.")
+            model.tokens[room.id]=prior
+            try await wait("Teilaufnahme empfangen"){
+                model.verifiedPartial.contains(t.id) && model.albums[t.id]?.tracks.count==(CommandLine.arguments.contains("--studio-early-test") ? 2:5)
+            }
+            let settled=try model.journal.take(t.id)
+            try checkStudio(settled.acked && settled.pending==0 && !model.completed.contains(settled.id),"Teilaufnahme als vollständig gemeldet.")
+            try checkStudio(!model.preview && !model.isRecording && !model.sessionOpen,"Mikrofon nach Neustart aktiv.")
+            return
+        }
         model.origin=origin
         try await model.verifyAccount(token:key)
         model.mode = .host
@@ -186,6 +219,10 @@ extension StudioHarness {
         model.accepted=true
         try await model.open()
         try await wait("Am Dienst anmelden"){model.canStart && !model.invitation.isEmpty}
+        if CommandLine.arguments.contains("--studio-crash-test"),let studio=model.currentStudio{
+            let pipe=FileHandle(fileDescriptor:3,closeOnDealloc:false)
+            try pipe.write(contentsOf:Data(model.roomKey(studio).utf8))
+        }
         try write("invite.url",model.invitation)
         try await wait("Warteraum"){model.liveState?.people?.first(where:{$0.admitted==0}) != nil}
         guard let guest=model.liveState?.people?.first(where:{$0.admitted==0}),let bridge=model.remote else{throw StudioError("Gast fehlt.")}
@@ -193,7 +230,7 @@ extension StudioHarness {
         try await wait("Zustimmung"){model.canStart && model.liveState?.people?.count==2}
         func verifyMedia(_ tracks:[String])async throws{
             for pass in 0..<120{
-                if pass==15 {
+                if pass%25==15 {
                     let result=try await bridge.web.evaluateJavaScript("(()=>{const b=document.getElementById('listen'); if(b.hidden)return false;b.click();return true})()")
                     print("Wiedergabe mit Bedienelement angefordert",result as? Bool ?? false)
                 }
@@ -207,6 +244,11 @@ extension StudioHarness {
         try await verifyMedia(["audio","video"])
         try await model.execute("start")
         guard let id=model.recordID else{throw StudioError("Keine laufende Aufnahme.")}
+        if CommandLine.arguments.contains("--studio-early-test"){
+            try write("early")
+            try await flag("finish")
+            throw StudioError("Die sehr frühe Unterbrechung wurde nicht ausgeführt.")
+        }
         try await model.send("Start aus dem Mac-Studio")
         try await wait("Chat"){model.liveState?.chat?.contains(where:{$0.text=="Hallo aus dem Browser"})==true}
         model.preset.layout="Fokus"

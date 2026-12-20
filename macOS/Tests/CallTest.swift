@@ -56,10 +56,21 @@ import Cocoa
         let a=Seat(url,"Host"),b=Seat(url,"Gast")
         a.bridge.connect(origin:base,token:host.token)
         b.bridge.connect(origin:base,token:guest.token)
+        let source=Task{@MainActor in
+            var i=0
+            while !Task.isCancelled {
+                try a.input(i)
+                try b.input(i)
+                i+=1
+                try await Task.sleep(for:.milliseconds(42))
+            }
+        }
+        defer{source.cancel()}
         try await a.wait("Host"){a.ready}
         try await b.wait("Warteraum"){b.round?.waiting==true}
         try await a.bridge.action("admit",["id":guest.member])
-        try await b.wait("Gast"){b.ready}
+        try await b.wait("Gast"){b.ready && a.ready && a.round?.people?.allSatisfy{$0.mediaReady==true}==true}
+        source.cancel()
         try await a.bridge.action("consent",["yes":true])
         try await b.bridge.action("consent",["yes":true])
         try await a.bridge.action("start")

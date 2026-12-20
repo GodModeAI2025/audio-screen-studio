@@ -77,16 +77,41 @@ struct StudioShortcuts:AppShortcutsProvider {
 }
 
 @objc(StudioScriptCommand) final class StudioScriptCommand:NSScriptCommand {
+    private final class Answer:@unchecked Sendable{
+        let signal=DispatchSemaphore(value:0)
+        var result:Result<String,Error>?
+    }
+    private func answer(_ result:Result<String,Error>)->String?{
+        switch result{
+        case .success(let status):return status
+        case .failure(let error):
+            scriptErrorNumber = -1708
+            scriptErrorString=error.localizedDescription
+            return nil
+        }
+    }
     override func performDefaultImplementation()->Any?{
-        guard let action=directParameter as? String else{return "Ungültiger Befehl"}
+        guard let action=directParameter as? String else{return answer(.failure(StudioError("Ungültiger Befehl.")))}
+        // Events sent synchronously to our own process can arrive on the
+        // calling worker. A suspended event has no reply run loop there.
+        if !Thread.isMainThread {
+            let response=Answer()
+            Task{@MainActor in
+                do{response.result = .success(try await StudioModel.command(action))}
+                catch{response.result = .failure(error)}
+                response.signal.signal()
+            }
+            guard response.signal.wait(timeout:.now()+20) == .success,let result=response.result else{
+                return answer(.failure(StudioError("Studio antwortet nicht. Aufnahmezustand prüfen.")))
+            }
+            return answer(result)
+        }
         suspendExecution()
         Task{@MainActor in
-            do{let result=try await StudioModel.command(action);resumeExecution(withResult:result)}
-            catch{
-                scriptErrorNumber = -1708
-                scriptErrorString=(error as? CommandIssue)?.details ?? error.localizedDescription
-                resumeExecution(withResult:nil)
-            }
+            let result:Result<String,Error>
+            do{result = .success(try await StudioModel.command(action))}
+            catch{result = .failure(error)}
+            resumeExecution(withResult:answer(result))
         }
         return nil
     }

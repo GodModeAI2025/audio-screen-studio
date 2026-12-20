@@ -16,6 +16,14 @@ const app=resolve(process.argv[2]),seconds=Number(process.argv[3]||0)
 assert.ok(existsSync(join(app,'Contents/MacOS/AufnahmeStudio.debug.dylib')))
 const project=mkdtempSync(join(process.argv[4]||tmpdir(),'studio-native-'))
 const options={hostKey:secret(),dir:join(project,'service'),flags:['editor','planner','screen']}
+options.transportProbe=(t,role)=>{
+  t.on('dtlsstatechange',s=>{if(s==='connected')setTimeout(async()=>{
+    if(t.closed)return
+    const [stats]=await t.getStats().catch(()=>[])
+    if(!stats)return
+    console.log(role,t.appData.direction,'RTP',stats.rtpBytesSent,stats.rtpBytesReceived,stats.iceSelectedTuple?.localAddress?.includes(':')?'IPv6':'IPv4')
+  },3200).unref()})
+}
 let server=await serve(options)
 options.port=Number(new URL(server.url).port)
 const root=join(project,'local')
@@ -24,8 +32,17 @@ const browser=await chromium.launch({executablePath:process.env.CHROME})
 const page=await browser.newPage({viewport:{width:390,height:844}})
 await syntheticDevices(page)
 const env={...process.env,STUDIO_TEST_ROOT:root,TEST_SERVICE:server.url,TEST_KEY:options.hostKey}
-const child=spawn(join(app,'Contents/MacOS/AufnahmeStudio'),['--studio-test','--studio-call-test'],{env,stdio:['ignore','inherit','inherit']})
-const exit=new Promise(r=>child.on('exit',(code,signal)=>r({code,signal})))
+const early=process.argv.includes('--early'),crash=process.argv.includes('--crash')||early
+let child,exit,session=''
+function launch(restore){
+  const switches=['--studio-test','--studio-call-test']
+  if(early)switches.push('--studio-early-test')
+  if(crash&&!restore)switches.push('--studio-crash-test')
+  child=spawn(join(app,'Contents/MacOS/AufnahmeStudio'),switches,{env:restore?{...env,TEST_RESTORE_KEY:session}:env,stdio:['ignore','inherit','inherit','pipe']})
+  child.stdio[3].on('data',d=>{session+=d.toString()})
+  exit=new Promise(r=>child.on('exit',(code,signal)=>r({code,signal})))
+}
+launch(false)
 async function wait(name,timeout=25000){
   for(let i=0;i<timeout/50;i++){
     if(existsSync(join(root,name)))return
@@ -45,8 +62,10 @@ try{
   await page.click('#check')
   await page.check('#consent')
   await page.click('#join')
+  await page.waitForSelector('#room:visible')
   await page.waitForSelector('#stop:visible')
   const receiving=()=>page.waitForFunction(()=>['audio','video'].every(tag=>[...document.querySelectorAll('#grid '+tag)].some(e=>e.currentTime>0.15&&(tag==='audio'||e.videoWidth>0))))
+  if(!early){
   await receiving()
   await page.getByText('Start aus dem Mac-Studio',{exact:false}).first().waitFor()
   await page.fill('#text','Hallo aus dem Browser')
@@ -57,7 +76,33 @@ try{
   await page.click('#share')
   const arrived=server.store.list('SELECT DISTINCT member FROM chunks')
   assert.equal(arrived.length,2,'Beide Geräte sollen bereits während der Aufnahme hochladen.')
-  if(seconds>0){
+  }else await wait('early')
+  if(crash){
+    assert.equal(session.length,43)
+    if(!early){
+      await server.close();server=null
+      await delay(3100)
+    }
+    const { DatabaseSync }=await import('node:sqlite')
+    child.kill('SIGKILL')
+    assert.equal((await exit).signal,'SIGKILL')
+    const db=new DatabaseSync(join(root,'aufnahmen.sqlite'),{readOnly:true})
+    const fragments=db.prepare('SELECT member,track,seq,sha FROM parts WHERE sent=0').all()
+    db.close()
+    if(early){
+      assert.equal(fragments.length,0)
+      await delay(3100)
+      assert.equal(server.store.one('SELECT count(DISTINCT member) n FROM chunks').n,1)
+    }else{
+      assert.ok(fragments.length>0)
+      server=await serve(options)
+    }
+    launch(true)
+    await wait('success',42000)
+    for(const f of fragments)assert.equal(server.store.one('SELECT count(*) n FROM chunks WHERE member=? AND track=? AND seq=? AND sha=?',f.member,f.track,f.seq,f.sha).n,1)
+    if(early)console.log('SIGKILL vor dem ersten Host-Abschnitt. Kein Host-Medium als vollständig gemeldet.')
+    else console.log('SIGKILL im laufenden Gespräch. Nach dem Neustart',fragments.length,'offene Abschnitte genau einmal empfangen.')
+  }else if(seconds>0){
     await server.close();server=null
     const began=performance.now()
     await delay(seconds*1000+25)
@@ -65,8 +110,7 @@ try{
     console.log('Offline ms',Math.round(performance.now()-began))
     await receiving()
   }
-  await delay(1750)
-  writeFileSync(join(root,'finish'),'ok')
+  if(!crash){await delay(1750);writeFileSync(join(root,'finish'),'ok')}
   await page.waitForFunction(()=>document.getElementById('saved').textContent==='Empfang bestätigt',null,{timeout:60000})
   await wait('success',80000)
   const result=await Promise.race([exit,delay(8000,'timeout',{ref:false})])
@@ -74,7 +118,8 @@ try{
   const base=join(root,'Studios'),files=readdirSync(base,{recursive:true})
   const record=files.find(x=>x.endsWith('Spuren.json'))
   const album=JSON.parse(readFileSync(join(base,record),'utf8'))
-  assert.equal(album.tracks.length,5)
+  assert.equal(album.tracks.length,early?2:5)
+  if(early)assert(album.tracks.every(t=>t.name==='Kira'))
   for(const t of album.tracks){
     const path=join(base,record,'..',t.file)
     const chunks=server.store.list('SELECT * FROM chunks WHERE member=? AND track=? ORDER BY seq',t.member,t.lane)
@@ -85,8 +130,12 @@ try{
     if(t.lane!=='screen')assert.ok(t.durationUs>seconds*1e6)
     console.log(t.name,t.lane,chunks.length,'Abschnitte',frames,'dekodierte Frames',t.durationUs/1e6,'s')
   }
-  assert.equal(server.store.list('SELECT * FROM participants WHERE complete=1 AND interrupted=0').length,2)
-  console.log('PASS Mac als Host mit Browsergast, Chat, fünf Spuren wieder geöffnet und in AVFoundation abspielbar')
+  assert.equal(server.store.list('SELECT * FROM participants WHERE complete=1 AND interrupted=0').length,crash?1:2)
+  if(crash){
+    assert.match(album.note,/beendet|unterbrochen/i)
+    assert.equal(server.store.list('SELECT * FROM participants WHERE complete=1 AND interrupted=1').length,1)
+  }
+  console.log(early?'PASS Unterbrechung vor dem ersten Host-Abschnitt. Beide Gastspuren im Projekt.':crash?'PASS Wiederanlauf, Teilaufnahme erkannt und fünf Spuren im Host-Projekt gesichert':'PASS Mac als Host mit Browsergast, Chat, fünf Spuren wieder geöffnet und in AVFoundation abspielbar')
 } catch(error){
   if(page.url().startsWith("http"))console.log(await page.evaluate(()=>({
     status:document.querySelector('#status')?.textContent,

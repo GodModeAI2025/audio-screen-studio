@@ -197,7 +197,7 @@ struct ParticipantRow:View{
                 Image(systemName:person.role=="host" ? "person.crop.circle.badge.checkmark":"person.crop.circle")
                 Text(person.name).bold().lineLimit(1)
                 Spacer()
-                Text(person.admitted==0 ? "Wartet":person.online != true ? "Getrennt":person.consent==1 ? "Bereit":"Offen").font(.caption)
+                Text(person.admitted==0 ? "Wartet":person.online != true ? "Getrennt":person.mediaReady != true ? "Verbindet …":person.consent==1 ? "Bereit":"Offen").font(.caption)
             }
             if model.host && person.role != "host" && !model.isRecording{
                 HStack{

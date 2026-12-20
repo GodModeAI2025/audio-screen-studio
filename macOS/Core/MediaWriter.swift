@@ -62,7 +62,9 @@ final class AudioWriter {
     private let rate:Int, take:String, member:String, journal:Journal
     private var bytes=Data()
     private var frames:Int64=0
-    init(journal:Journal, take:String, member:String, rate:Int){
+    private let offsetUs:Int64
+    init(journal:Journal, take:String, member:String, rate:Int,offsetUs:Int64=0){
+        self.offsetUs=max(0,offsetUs)
         self.journal=journal;self.rate=rate;self.take=take;self.member=member
     }
     func push(_ pcm:Data)throws{
@@ -79,7 +81,7 @@ final class AudioWriter {
         let end=frames+Int64(n/2)
         var wav=try Wave.header(bytes:n,rate:rate)
         wav.append(bytes.prefix(n))
-        try journal.append(take,member:member,lane:.audio,at:us(frames),duration:us(end)-us(frames),format:"wav",data:wav)
+        try journal.append(take,member:member,lane:.audio,at:offsetUs+us(frames),duration:us(end)-us(frames),format:"wav",data:wav)
         frames=end;bytes.removeFirst(n)
     }
 }
@@ -119,9 +121,9 @@ private final class MovieSegment {
         if last>=0 { step=max(1,min(250_000,t-last)) }
         last=t
     }
-    func complete()throws->(Data,Int64){
+    func complete(nextTime:Int64?)throws->(Data,Int64){
         defer{try? FileManager.default.removeItem(at:url)}
-        let end=last+step
+        let end=max(last+1,nextTime.map{$0-at} ?? (last+step))
         writer.endSession(atSourceTime:CMTime(value:end,timescale:1_000_000))
         input.markAsFinished()
         let sem=DispatchSemaphore(value:0)
@@ -142,15 +144,18 @@ final class VideoWriter {
     }
     func push(_ frame:CVPixelBuffer,us:Int64)throws{
         if let s=segment,us-s.at>=2_000_000 || s.width != CVPixelBufferGetWidth(frame) || s.height != CVPixelBufferGetHeight(frame) {
-            try finish()
+            try finish(nextTime:us)
         }
-        if segment==nil{segment=try MovieSegment(frame,at:us,dir:journal.root)}
+        if segment==nil{
+            try StudioPaths.writable(journal.root)
+            segment=try MovieSegment(frame,at:us,dir:journal.root)
+        }
         try segment?.append(frame,us:us)
     }
-    func finish()throws{
+    func finish(nextTime:Int64?=nil)throws{
         if let s=segment {
             segment=nil
-            let (data,duration)=try s.complete()
+            let (data,duration)=try s.complete(nextTime:nextTime)
             try journal.append(take,member:member,lane:lane,at:s.at,duration:duration,format:"mov",data:data)
         }
     }

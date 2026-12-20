@@ -14,6 +14,7 @@ struct Peer:Codable {let studio:Studio,token:String}
 struct Run:Codable {let h:Peer,g:Peer,id:String,count:Int}
 @main struct HybridTest {
     static func main()async throws{
+        setbuf(stdout,nil)
         let dir=URL(fileURLWithPath:CommandLine.arguments[1]), env=ProcessInfo.processInfo.environment
         let base=env["TEST_SERVICE"]!,key=env["TEST_KEY"]!,seconds=Int(env["TEST_SECONDS"]!)!
         let a=try Journal(dir.appendingPathComponent("h")),b=try Journal(dir.appendingPathComponent("g"))
@@ -70,7 +71,21 @@ struct Run:Codable {let h:Peer,g:Peer,id:String,count:Int}
         let sockA=try await signal(h.token,base),sockB=try await signal(g.token,base)
         let _: [String:Bool]=try await hs.post("act",["op":"admit","id":gkey.member])
         for c in [hs,gs]{let _: [String:Bool]=try await c.post("act",["op":"consent","yes":true])}
-        let evt:Event=try await hs.post("act",["op":"start"])
+        // This deterministic disk test has no WebRTC inputs. The network API
+        // must reject an attempt to start it as a live call, even with consent.
+        do{
+            let _:Event=try await hs.post("act",["op":"start"])
+            throw StudioError("Aufnahme ohne Medienweg freigegeben.")
+        }catch let e as HTTPFailure where e.code==409 && e.reason.contains("Medienverbindung") {
+            print("PASS Reine Steuerverbindungen berechtigen nicht zum Aufnahmestart.")
+        }
+        try Data().write(to:dir.appendingPathComponent("mediaFixture"))
+        let path=dir.appendingPathComponent("take.json")
+        for _ in 0..<200 {
+            if FileManager.default.fileExists(atPath:path.path) {break}
+            try await Task.sleep(for:.milliseconds(25))
+        }
+        let evt=try JSONDecoder().decode(Event.self,from:Data(contentsOf:path))
         let id=evt.take
         try a.register(h.studio);try b.register(g.studio)
         try a.start(h.studio,id:id,title:"Probe",start:evt.start!)

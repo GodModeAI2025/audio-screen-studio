@@ -18,7 +18,7 @@ actor Transfer {
         do {
             let client=try Service(room.origin,token:token)
             let takes=try store.takes(room.id)
-            for take in takes where !take.acked && take.state != "received" && take.total>0{
+            for take in takes where !take.acked && take.state != "received" && (take.total>0 || take.interrupted){
                 do{
                     if take.kind=="asset" {
                         // Only publish fully imported material, even if Finder is still copying.
@@ -38,7 +38,7 @@ actor Transfer {
                     }
                     guard take.closed,try store.take(take.id).pending==0 else{continue}
                     let own=try store.parts(take.id).filter{$0.member==room.member}
-                    guard !own.isEmpty else{continue}
+                    guard !own.isEmpty || take.interrupted else{continue}
                     let totals:[[String:Any]]=Dictionary(grouping:own,by:\.track).map{lane,parts in
                         ["track":lane.rawValue,"n":parts.count,"bytes":parts.reduce(0){$0+$1.size}]
                     }
@@ -52,7 +52,7 @@ actor Transfer {
                 for t in index where t.stop != nil && result.received<limit {
                     do {
                         try checkStudio(UUID(uuidString:t.id) != nil && t.room==room.id,"Fremde Aufnahme.")
-                        if let prior=try store.read("manifest."+t.id,as:Manifest.self),prior.complete,t.complete,
+                        if let prior=try store.read("manifest."+t.id,as:Manifest.self),prior.finalized,t.finalized,prior.complete==t.complete,
                            try store.take(t.id).total==prior.chunks?.count {continue}
                         let m:Manifest=try await client.get("takes/"+t.id)
                         try checkStudio(m.id==t.id,"Nicht zugehöriger Stand.")

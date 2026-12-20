@@ -70,9 +70,13 @@ final class SampleRing:@unchecked Sendable {
 final class Microphone:@unchecked Sendable {
     let engine=AVAudioEngine(),buffer:SampleRing
     let rate:Double
+    let deviceID:String
+    private let monitors:Bool
     private var installed=false
-    init(preset:Preset)throws{
+    init(preset:Preset,initiallyMuted:Bool=false)throws{
         buffer=try SampleRing()
+        monitors=preset.monitor
+        asMute(buffer.ptr,initiallyMuted)
         let input=engine.inputNode
         if !preset.mic.isEmpty {
             guard var id=Devices.microphones().first(where:{$0.id==preset.mic})?.number,
@@ -80,6 +84,10 @@ final class Microphone:@unchecked Sendable {
                 throw StudioError("Das gewählte Mikrofon ist nicht angeschlossen. Wähle eine andere Quelle.")
             }
         }
+        var selected=AudioDeviceID(0),size=UInt32(MemoryLayout<AudioDeviceID>.size)
+        if let unit=input.audioUnit,AudioUnitGetProperty(unit,kAudioOutputUnitProperty_CurrentDevice,kAudioUnitScope_Global,0,&selected,&size)==noErr{
+            deviceID=Devices.microphones().first(where:{$0.number==selected})?.id ?? preset.mic
+        }else{deviceID=preset.mic}
         let format=input.outputFormat(forBus:0)
         try checkStudio(format.sampleRate>=8000 && format.channelCount>0 && format.commonFormat == .pcmFormatFloat32 && !format.isInterleaved,"Kein verarbeitbarer Mikrofonkanal verfügbar.")
         rate=format.sampleRate
@@ -92,10 +100,14 @@ final class Microphone:@unchecked Sendable {
         if preset.monitor{
             let mixer=engine.mainMixerNode
             engine.connect(input,to:mixer,format:format)
-            mixer.outputVolume=0.65
+            mixer.outputVolume=initiallyMuted ? 0:0.65
         }
         engine.prepare()
         try engine.start()
+    }
+    func silence(_ value:Bool){
+        asMute(buffer.ptr,value)
+        if monitors{engine.mainMixerNode.outputVolume=value ? 0:0.65}
     }
     func stop(){
         if installed{engine.stop();engine.inputNode.removeTap(onBus:0);installed=false}
@@ -106,12 +118,15 @@ final class Microphone:@unchecked Sendable {
 final class CameraInput:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate,@unchecked Sendable {
     private let queue=DispatchQueue(label:"studio.camera",qos:.userInitiated)
     private let session=AVCaptureSession()
+    private var monitor:NSObjectProtocol?
+    private(set) var deviceID=""
     private let capture:@Sendable(CVPixelBuffer,Int64)->Void
     private let loss:@Sendable(String)->Void
     init(preset:Preset,capture:@escaping @Sendable(CVPixelBuffer,Int64)->Void,loss:@escaping @Sendable(String)->Void)throws{
         self.capture=capture; self.loss=loss
         super.init()
         guard let camera=preset.camera.isEmpty ? AVCaptureDevice.default(for:.video) : AVCaptureDevice(uniqueID:preset.camera) else {throw StudioError("Kamera nicht angeschlossen.")}
+        deviceID=camera.uniqueID
         let input=try AVCaptureDeviceInput(device:camera)
         try checkStudio(session.canAddInput(input),"Kamera ist nicht verfügbar.")
         session.addInput(input)
@@ -128,6 +143,10 @@ final class CameraInput:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate,@u
         out.setSampleBufferDelegate(self,queue:queue)
         try checkStudio(session.canAddOutput(out),"Kein Kameraausgang verfügbar.")
         session.addOutput(out)
+        monitor=NotificationCenter.default.addObserver(forName:AVCaptureSession.runtimeErrorNotification,object:session,queue:nil){[weak self] notification in
+            let detail=(notification.userInfo?[AVCaptureSessionErrorKey] as? NSError)?.localizedDescription ?? "Prüfe die Kamera."
+            self?.loss("Das Kamerabild wurde unterbrochen. "+detail)
+        }
         session.startRunning()
         try checkStudio(session.isRunning,"Kamera konnte nicht gestartet werden.")
     }
@@ -137,7 +156,11 @@ final class CameraInput:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate,@u
     func captureOutput(_ output:AVCaptureOutput,didDrop sample:CMSampleBuffer,from connection:AVCaptureConnection) {
         loss("Die Kamera hat ein Bild ausgelassen. Bitte Auflösung und Geräteverbindung prüfen.")
     }
-    func stop(){session.stopRunning()}
+    func stop(){
+        if let monitor{NotificationCenter.default.removeObserver(monitor);self.monitor=nil}
+        session.stopRunning()
+    }
+    deinit{if let monitor{NotificationCenter.default.removeObserver(monitor)}}
 }
 
 final class ScreenInput:NSObject,SCStreamOutput,SCStreamDelegate,@unchecked Sendable {

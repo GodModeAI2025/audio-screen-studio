@@ -12,6 +12,8 @@ private final class ImageLane:@unchecked Sendable {
     var writer:VideoWriter?
     var previous:Int64=0,started:Int64=0
     var lastStill:CVPixelBuffer?
+    private var idle:DispatchSourceTimer?
+    private var lastWritten:Int64=0
     var failed=false
     init(_ lane:Lane,_ preview:@escaping @Sendable(Lane,Data)->Void,_ problem:@escaping @Sendable(String)->Void){
         self.lane=lane;self.preview=preview;self.problem=problem
@@ -21,11 +23,24 @@ private final class ImageLane:@unchecked Sendable {
         queue.sync{
             failed=false;started=epoch
             writer=VideoWriter(journal:store,take:id,member:room.member,lane:lane)
-            if let lastStill,lane == .screen {
-                do{try writer?.push(lastStill,us:0)}
-                catch{failed=true;problem(error.localizedDescription)}
+            if lane == .screen {
+                if let lastStill{write(lastStill,when:ticksUs())}
+                // ScreenCaptureKit may deliver no frames for a static slide.
+                // Keep its presentation interval durable while sharing.
+                let clock=DispatchSource.makeTimerSource(queue:queue)
+                clock.schedule(deadline:.now()+0.5,repeating:.milliseconds(500))
+                clock.setEventHandler{[weak self] in
+                    guard let self,let lastStill,ticksUs()-lastWritten>=450_000 else{return}
+                    write(lastStill,when:ticksUs())
+                }
+                idle=clock;clock.resume()
             }
         }
+    }
+    private func write(_ pixels:CVPixelBuffer,when:Int64){
+        guard let writer,!failed,when>=started else{return}
+        do{try writer.push(pixels,us:when-started);lastWritten=when}
+        catch{failed=true;problem(error.localizedDescription)}
     }
     func accept(_ pixels:CVPixelBuffer,_ when:Int64){
         guard allowed.wait(timeout:.now()) == .success else{
@@ -36,10 +51,7 @@ private final class ImageLane:@unchecked Sendable {
             defer{allowed.signal()}
             autoreleasepool{
                 if lane == .screen{lastStill=pixels}
-                if let writer,!failed,when>=started{
-                    do{try writer.push(pixels,us:when-started)}
-                    catch{failed=true;problem(error.localizedDescription)}
-                }
+                write(pixels,when:when)
                 if when-previous>66_000 {
                     previous=when
                     let input=CIImage(cvPixelBuffer:pixels)
@@ -55,7 +67,7 @@ private final class ImageLane:@unchecked Sendable {
     func finish(_ stamp:Int64,stopShare:Bool=false)throws {
         try queue.sync{
             // End this segment, preserving the take and its timebase for a subsequent share.
-            defer {if stopShare{lastStill=nil}else{writer=nil}}
+            defer {if stopShare{lastStill=nil}else{idle?.cancel();idle=nil;writer=nil}}
             if let writer,let lastStill,lane == .screen,stamp>started,!failed{
                 try writer.push(lastStill,us:stamp-started)
             }
@@ -119,14 +131,18 @@ final class StudioEngine:@unchecked Sendable {
         }
         throw StudioError("Kein Signal vom Audiogerät. Prüfe Gerät, Freigabe und Systemton.")
     }
+    func selectedDevices()->(mic:String,camera:String){
+        queue.sync{(audio?.deviceID ?? "",camera?.deviceID ?? "")}
+    }
     func switchTo(_ preset:Preset)async throws{
-        let mic=try Microphone(preset:preset)
+        let mic=try Microphone(preset:preset,initiallyMuted:true)
         let adapt=try PCMConverter(from:mic.rate,to:Double(preset.rate))
         try await waitForInput(mic)
         let old=queue.sync{()->Microphone? in
             let previous=audio
             drain()
-            asMute(mic.buffer.ptr,muted)
+            previous?.silence(true)
+            mic.silence(muted)
             audio=mic;converter=adapt;lastDrops=asDropped(mic.buffer.ptr)
             // Discard warm-up samples so switching never duplicates the overlap.
             var warmup=[Float](repeating:0,count:8192)
@@ -139,7 +155,8 @@ final class StudioEngine:@unchecked Sendable {
     func mute(_ on:Bool){
         queue.sync{
             muted=on
-            if let audio{asMute(audio.buffer.ptr,on)}
+            audio?.silence(on)
+            if on{liveBytes=Data()}
         }
     }
     private func drain(){
@@ -183,7 +200,7 @@ final class StudioEngine:@unchecked Sendable {
             try store.start(room,id:id,title:title,start:start)
             current=id
             started=ticksUs()-max(0,elapsed)*1000
-            pcm=AudioWriter(journal:store,take:id,member:room.member,rate:rate)
+            pcm=AudioWriter(journal:store,take:id,member:room.member,rate:rate,offsetUs:max(0,elapsed)*1000)
             if expectVideo{cameraLane.begin(store,room,id,started)}
             displayLane.begin(store,room,id,started)
         }

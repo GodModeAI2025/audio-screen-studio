@@ -56,6 +56,7 @@ struct LibraryView:View {
 struct RecordingCard:View {
     let take:Take,studio:Studio?,model:StudioModel
     var status:String{
+        if model.verifiedPartial.contains(take.id){return "Teilaufnahme · verfügbare Spuren empfangen"}
         if take.interrupted{return "Teilaufnahme"}
         if !take.closed{return "Aufnahme läuft"}
         if studio?.isRemote != true{return "Auf diesem Mac"}
@@ -68,7 +69,7 @@ struct RecordingCard:View {
             HStack(alignment:.firstTextBaseline) {
                 Text(take.title).font(.title3.bold())
                 Spacer()
-                Label(status,systemImage:take.interrupted ? "exclamationmark.triangle":"internaldrive")
+                Label(status,systemImage:(take.interrupted || model.verifiedPartial.contains(take.id)) ? "exclamationmark.triangle":"internaldrive")
                     .font(.callout).foregroundStyle(.secondary)
             }
             HStack {
@@ -103,7 +104,7 @@ struct RecordingCard:View {
                 }else if take.closed && take.total>0 {
                     Button("Vorhandene Spuren sichern"){Task{await model.assemble(take.id)}}
                 }
-                if studio?.isRemote==true && !model.completed.contains(take.id){
+                if studio?.isRemote==true && !model.completed.contains(take.id) && !model.verifiedPartial.contains(take.id) && (studio?.role=="host" || !take.acked){
                     Button("Empfang prüfen"){model.job{try model.journal.resumeNow(take.room);await model.syncAll()}}
                 }
             }.disabled(model.busy || model.isRecording || model.rendering.contains(take.id))

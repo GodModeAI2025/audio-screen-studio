@@ -62,8 +62,7 @@ export async function serve(cfg){
       if(method==='GET'&&path==='/v1/archive')return send(store.takes(m));
       if(method==='POST'&&path==='/v1/act'){
         const a=await getBody(req);
-        const result=store.act(store.member(token),a,live.online(m.room),access.owner(m));live.sync(m.room);
-        return send(result);
+        return send(live.command(m,a));
       }
       if(method==='POST'&&path==='/v1/assets')return send(store.asset(m,await getBody(req),access.owner(m)));
       let hit;
@@ -105,7 +104,7 @@ export function configuration(env){
   mkdirSync(dir,{recursive:true,mode:0o700});
   const bind=env.STUDIO_BIND||'127.0.0.1',mediaIP=env.STUDIO_MEDIA_IP||'127.0.0.1';
   const origin=env.STUDIO_ORIGIN?endpoint(env.STUDIO_ORIGIN).origin:undefined;
-  const external=bind!=='127.0.0.1'||mediaIP!=='127.0.0.1'||!!origin;
+  const external=bind!=='127.0.0.1'||mediaIP!=='127.0.0.1'||!!origin||!!env.STUDIO_MEDIA_V6||!!env.STUDIO_ANNOUNCE;
   if(external&&(!origin?.startsWith('https://')||!env.STUDIO_KEY||mediaIP==='127.0.0.1'))throw Error('Externer Betrieb erfordert STUDIO_ORIGIN mit HTTPS, STUDIO_MEDIA_IP und STUDIO_KEY.');
   const file=join(dir,'host.key');
   let hostKey=env.STUDIO_KEY;
@@ -117,7 +116,7 @@ export function configuration(env){
     console.log('Lokaler Zugangsschlüssel in '+file);
   }
   const oidc=env.STUDIO_OIDC?JSON.parse(readFileSync(env.STUDIO_OIDC,'utf8')):null;
-  return {hostKey,dir,bind,mediaIP,origin,oidc,hosts:oidc?.hosts||[],announcedAddress:env.STUDIO_ANNOUNCE,
+  return {hostKey,dir,bind,mediaIP,origin,oidc,hosts:oidc?.hosts||[],announcedAddress:env.STUDIO_ANNOUNCE,mediaV6:env.STUDIO_MEDIA_V6,announceV6:env.STUDIO_ANNOUNCE_V6,
     port:Number(env.STUDIO_PORT||8787),mediaPort:Number(env.STUDIO_MEDIA_PORT||44444),
     flags:(env.STUDIO_FLAGS??'editor,screen,planner,assistant').split(',')};
 }

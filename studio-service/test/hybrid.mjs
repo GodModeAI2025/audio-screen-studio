@@ -1,7 +1,7 @@
 // Isolated macOS acceptance run. Never change host network settings or signal other apps.
 import {serve} from '../main.mjs';
 import {secret} from '../store.mjs';
-import {mkdtempSync,existsSync,readdirSync,rmSync} from 'node:fs';
+import {mkdtempSync,existsSync,readdirSync,rmSync,writeFileSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
@@ -25,6 +25,17 @@ try {
   service=await serve(cfg);
   cfg.port=Number(new URL(service.url).port);
   child=launch();
+  await until('mediaFixture',15000);
+  // Seed the two-journal disk fixture only after the actual HTTP guard has
+  // refused socket-only clients. Real media calls are in guest.mjs and native.mjs.
+  const recorder=service.store;
+  const members=recorder.list('SELECT id,room,role,consent FROM members');
+  assert.equal(members.length,2);
+  assert(members.every(m=>m.consent));
+  assert.equal(recorder.one('SELECT count(*) n FROM takes').n,0);
+  const event=recorder.act(members.find(m=>m.role==='host'),{op:'start'},new Set(members.map(m=>m.id)),true);
+  writeFileSync(join(dir,'take.tmp'),JSON.stringify(event));
+  renameSync(join(dir,'take.tmp'),join(dir,'take.json'));
   await until('disconnect',15000);
   await service.close();service=null;
   const start=performance.now();

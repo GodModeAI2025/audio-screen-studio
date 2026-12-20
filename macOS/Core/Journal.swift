@@ -145,6 +145,11 @@ final class Journal: @unchecked Sendable {
                 try checkStudio(UUID(uuidString:p.id) != nil,"Unbekannte Kennung.")
                 try db.run("INSERT OR REPLACE INTO roster VALUES(?,?,?)",[manifest.id,p.id,p.name])
             }
+            if !manifest.incompleteNames.isEmpty{
+                let affected=manifest.incompleteNames.joined(separator:", ")
+                let warning="Unterbrochene Spur von "+affected+". Nur die bestätigten Abschnitte stehen zur Verfügung."
+                try db.run("UPDATE takes SET note=?,exported=0 WHERE id=? AND note!=? AND state NOT IN ('partial','sentPartial')",[warning,manifest.id,warning])
+            }
             try save("manifest."+manifest.id,manifest)
         }
     }

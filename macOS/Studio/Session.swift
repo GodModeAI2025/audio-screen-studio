@@ -73,6 +73,7 @@ extension StudioModel {
                 guard let self,let bridge,remote===bridge else{return}
                 syncState(state)
             }
+            bridge.mute(muted)
             bridge.connect(origin:studio.origin,token:token)
         }
         try refreshFiles()
@@ -191,7 +192,7 @@ extension StudioModel {
     }
     func mute(_ value:Bool)throws {
         try checkStudio(preview,"Kein aktives Mikrofon.")
-        engine.mute(value);muted=value
+        engine.mute(value);remote?.mute(value);muted=value
     }
     func stopSharing()async {
         recordingScreen=false;monitor.displayImage=nil

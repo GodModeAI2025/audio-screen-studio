@@ -16,6 +16,7 @@ struct StudioState:Decodable {
     var onState:((StudioState)->Void)?
     var onStatus:((String,String)->Void)?
     private var opened=false
+    private var muted=false
     private var loading:(String,String)?
     private var loaded=false
     private var inFlight=Set<Lane>()
@@ -69,7 +70,7 @@ struct StudioState:Decodable {
     private func boot(){
         guard loaded,let (origin,token)=loading else{return}
         opened=true
-        web.callAsyncJavaScript("await bridge.open({origin,token})",arguments:["origin":origin,"token":token],in:nil,in:.page){[weak self] result in
+        web.callAsyncJavaScript("await bridge.open({origin,token,muted})",arguments:["origin":origin,"token":token,"muted":muted],in:nil,in:.page){[weak self] result in
             if case .failure(let e)=result{self?.onStatus?("error",e.localizedDescription)}
         }
     }
@@ -90,6 +91,10 @@ struct StudioState:Decodable {
         }
     }
     func mode(_ spotlight:Bool){if loaded{web.evaluateJavaScript(spotlight ? "bridge.layout(true)":"bridge.layout(false)")}}
+    func mute(_ silent:Bool){
+        muted=silent
+        if opened{web.evaluateJavaScript(silent ? "bridge.mute(true)":"bridge.mute(false)")}
+    }
     func sound(_ pcm:Data,rate:Int){
         guard opened else{return}
         web.callAsyncJavaScript("bridge.pcm(samples,rate)",arguments:["samples":pcm.base64EncodedString(),"rate":rate],in:nil,in:.page){_ in}

@@ -13,7 +13,7 @@ extension StudioModel {
             try refreshFiles()
             if let t=takes.first(where:{$0.id==id}),let s=rooms.first(where:{$0.id==t.room}){
                 if s.isRemote && host && completed.contains(id) && !isRecording{status="Alle Spuren empfangen"}
-                pingFinder()
+                pingFinder(t)
             }
         }catch{present(error)}
     }
@@ -32,8 +32,8 @@ extension StudioModel {
                 if let e=report.firstError{warnings.append(room.title+" · "+e)}
                 if !isRecording,room.role=="host" {
                     for take in try store.takes(room.id) where take.closed && take.total>0 {
-                        if let manifest=try store.read("manifest."+take.id,as:Manifest.self),manifest.complete && manifest.chunks?.count==take.total {
-                            completed.insert(take.id)
+                        if let manifest=try store.read("manifest."+take.id,as:Manifest.self),manifest.finalized && manifest.chunks?.count==take.total {
+                            if manifest.complete{completed.insert(take.id)}else{verifiedPartial.insert(take.id)}
                         }
                     }
                 }
@@ -45,7 +45,7 @@ extension StudioModel {
         if !isRecording && !finishing{
             for t in takes where !t.exported && t.closed && t.total>0 && !rendering.contains(t.id) {
                 guard let r=rooms.first(where:{$0.id==t.room}) else{continue}
-                if !r.isRemote || r.role != "host" || completed.contains(t.id) || t.interrupted || t.kind=="asset" {
+                if !r.isRemote || r.role != "host" || completed.contains(t.id) || verifiedPartial.contains(t.id) || (t.interrupted && albums[t.id]==nil) || t.kind=="asset" {
                     await assemble(t.id)
                 }
             }
@@ -76,10 +76,15 @@ extension StudioModel {
         panel.prompt="Importieren"
         if panel.runModal() == .OK{job{try await self.importFiles(panel.urls,studio:studio)}}
     }
-    func pingFinder(){
+    func pingFinder(_ take:Take?=nil){
         if hasGroup,let manager=NSFileProviderManager(for:Self.domain) {
             manager.signalEnumerator(for:.rootContainer){_ in}
             manager.signalEnumerator(for:.workingSet){_ in}
+            if let take,let room=try? journal.room(take.room){
+                for path in [room.directory,room.directory+"/"+take.fileName]{
+                    manager.signalEnumerator(for:NSFileProviderItemIdentifier(Data(path.utf8).sha256)){_ in}
+                }
+            }
         }
     }
     static let domain=NSFileProviderDomain(identifier:NSFileProviderDomainIdentifier(rawValue:"aufnahmestudio-v1"),displayName:"AufnahmeStudio")

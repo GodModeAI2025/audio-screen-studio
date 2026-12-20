@@ -123,7 +123,7 @@ export class Recorder {
           }
         }
         const all=Object.entries(t.parts).filter(([,p])=>p.n);
-        if(t.closed&&all.length&&all.every(([,p])=>p.n===p.sent)){
+        if(t.closed&&(all.length||t.interrupted)&&all.every(([,p])=>p.n===p.sent)){
           const r=await this.api('finish/'+t.id,{tracks:all.map(([track,p])=>({track,n:p.n,bytes:p.bytes})),interrupted:t.interrupted});
           if(!r.complete)throw Error('Abschluss noch offen.');
           t.complete=true;

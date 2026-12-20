@@ -85,7 +85,7 @@ struct EditorView:View {
             let url=source.deletingLastPathComponent().appendingPathComponent("Schnitt · "+UUID().uuidString.prefix(8)+(video ? ".mov":".wav"))
             do{
                 try await MediaExport.extract(source,from:start,until:end,to:url)
-                result=url;message="Gesichert · "+url.lastPathComponent;model.pingFinder()
+                result=url;message="Gesichert · "+url.lastPathComponent;model.pingFinder(take)
             }catch{message=error.localizedDescription;throw error}
         }
     }

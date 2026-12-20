@@ -6,7 +6,10 @@ const media=grid(target,document.getElementById('listen'));
 const notice=(event,data)=>window.webkit.messageHandlers.studio.postMessage({event,data});
 const status=(kind,message)=>notice('status',{kind,message});
 const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
-let call,audio,out,due=0;
+let call,audio,out,gate,due=0;
+function mute(silent){
+  if(gate && audio)gate.gain.setValueAtTime(silent?0:1,audio.currentTime);
+}
 const feeds=new Map();
 async function setPicture(name,frame){
   if(!call)return;
@@ -47,25 +50,26 @@ function pcm(payload,rate){
   for(let i=0;i<array.length;++i)dst[i]=array[i]/32768;
   const source=audio.createBufferSource();
   source.buffer=block;
-  source.connect(out);
+  source.connect(gate);
   if(due<audio.currentTime||due>audio.currentTime+0.5)due=audio.currentTime+0.065;
   source.start(due);due+=block.duration;
 }
 function stop(){
   call?.stop();call=null;
   for(const s of feeds.values())s.track.stop();
-  feeds.clear();audio?.close();audio=out=null;due=0;
+  feeds.clear();audio?.close();audio=out=gate=null;due=0;
 }
-async function open({origin,token}){
+async function open({origin,token,muted}){
   stop();
   audio=new AudioContext();
   out=audio.createMediaStreamDestination();
+  gate=audio.createGain();gate.connect(out);mute(muted);
   await audio.resume();
   call=new Line({handlerName:"Safari12",origin,token,state:s=>notice('state',s),remote:media,status});
   await call.set('audio',out.stream.getAudioTracks()[0]);
   call.open();
 }
-window.bridge={open,stop,pcm,setPicture,layout:spot=>target.classList.toggle('spotlight',spot),
+window.bridge={open,stop,mute,pcm,setPicture,layout:spot=>target.classList.toggle('spotlight',spot),
   async command(params){
     try{
       if(!call)throw Error('Studio ist geschlossen.');

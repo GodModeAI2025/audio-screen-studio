@@ -9,7 +9,7 @@ import AVFoundation
         _=try j.register(r)
         let id=UUID().uuidString
         try j.start(r,id:id,title:"Rohspuren",start:clockMS())
-        let a=AudioWriter(journal:j,take:id,member:r.member,rate:48000)
+        let a=AudioWriter(journal:j,take:id,member:r.member,rate:48000,offsetUs:95123)
         let v=VideoWriter(journal:j,take:id,member:r.member,lane:.video)
         let ring=asCreate(1<<18)!
         defer{asDestroy(ring)}
@@ -48,6 +48,12 @@ import AVFoundation
         }
         precondition(n==120 && got==ref)
         let album=try await MediaExport.render(id,store:j)
+        try checkStudio(album.tracks.first{$0.lane == .audio}?.atUs==95123 && album.tracks.first{$0.lane == .audio}?.durationUs==4000000,"Tonversatz oder Laufzeit falsch.")
+        try StudioPaths.checkCapacity(2_000_000_000)
+        do{
+            try StudioPaths.checkCapacity(1_999_999_999)
+            throw StudioError("Speichergrenze wurde ignoriert.")
+        }catch let e as StudioError where e.description.contains("2 GB"){}
         let saved=try j.directory(again.take(id))
         let wave=saved.appendingPathComponent(album.tracks.first{$0.lane == .audio}!.file)
         try checkStudio(try Data(contentsOf:wave).dropFirst(44)==ref,"WAV-Montage falsch")

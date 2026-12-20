@@ -48,7 +48,7 @@
 	<string>Der gewählte Bildschirm wird im Gespräch gezeigt und während der Aufnahme als eigene Spur gesichert.</string>
 	<key>NSAppleScriptEnabled</key>
 	<true/>
-	<key>NSScriptingDefinition</key>
+	<key>OSAScriptingDefinition</key>
 	<string>AufnahmeStudio.sdef</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>

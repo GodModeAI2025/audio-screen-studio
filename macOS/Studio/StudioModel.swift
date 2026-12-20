@@ -55,6 +55,7 @@ struct Prompt:Codable,Equatable {
     var takes=[Take]()
     var albums=[String:Album]()
     var completed=Set<String>()
+    var verifiedPartial=Set<String>()
     var area:Area? = .stage
     var mode:Mode = .solo {didSet{if mode != oldValue && !sessionOpen{accepted=false}}}
     var projectTitle="Meine erste Folge"
@@ -108,7 +109,7 @@ struct Prompt:Codable,Equatable {
     var host:Bool{currentStudio?.role=="host"}
     var canStart:Bool{
         if !sessionOpen || !host || isRecording || !accepted || !preview || busy || finishing {return false}
-        if online {return ready && liveState?.active==nil && liveState?.people?.filter({$0.admitted==1}).allSatisfy({$0.consent==1 && $0.online==true}) == true}
+        if online {return ready && liveState?.active==nil && liveState?.people?.filter({$0.admitted==1}).allSatisfy({$0.consent==1 && $0.online==true && $0.mediaReady==true}) == true}
         return true
     }
     var shortState:String{
@@ -180,7 +181,6 @@ struct Prompt:Codable,Equatable {
         hasStarted=true
         #if DEBUG
         if testMode {
-            NSApp.setActivationPolicy(.accessory)
             Task{await StudioHarness(self).run()}
         }
         #endif
@@ -191,7 +191,12 @@ struct Prompt:Codable,Equatable {
                 Task{@MainActor [weak self] in
                     guard let self else{return}
                     refreshDevices()
-                    if disconnected && preview,let removed, removed==preset.camera || removed==preset.mic {await deviceLost("Ein ausgewähltes Aufnahmegerät wurde getrennt.")}
+                    guard preview && !testMode else{return}
+                    let active=engine.selectedDevices()
+                    let unplugged=disconnected && removed != nil && (active.mic==removed || active.camera==removed)
+                    if unplugged || (!active.mic.isEmpty && !microphones.contains(where:{$0.id==active.mic})) {
+                        await deviceLost("Ein ausgewähltes Aufnahmegerät wurde getrennt. Wähle eine verfügbare Quelle für die nächste Aufnahme.")
+                    }
                 }
             })
         }
@@ -223,17 +228,19 @@ struct Prompt:Codable,Equatable {
     func refreshFiles()throws{
         let r=try journal.rooms(),t=try journal.takes()
         if rooms != r{rooms=r}
-        let fingerprint=t.map{"\($0.id).\($0.state).\($0.pending).\($0.sent).\($0.exported)"}.joined()
+        let fingerprint=t.map{"\($0.id).\($0.state).\($0.pending).\($0.sent).\($0.exported).\($0.note)"}.joined()
         let root=journal.root
         storageBytes=(try? root.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 0
         if fingerprint != savedState || !t.isEmpty && takes.isEmpty{
             takes=t;savedState=fingerprint
-            var received=Set<String>()
+            var received=Set<String>(),partial=Set<String>()
             for item in t where item.closed {
                 if let album=try journal.read("album."+item.id,as:Album.self){albums[item.id]=album}
-                if let m=try journal.read("manifest."+item.id,as:Manifest.self),m.complete,m.chunks?.count==item.total{received.insert(item.id)}
+                if let m=try journal.read("manifest."+item.id,as:Manifest.self),m.finalized,m.chunks?.count==item.total{
+                    if m.complete{received.insert(item.id)}else{partial.insert(item.id)}
+                }
             }
-            completed=received
+            completed=received;verifiedPartial=partial
         }
     }
     func present(_ error:Error){if !(error is CancellationError){lastFailure=error.localizedDescription}}

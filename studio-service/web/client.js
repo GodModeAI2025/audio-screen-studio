@@ -68,7 +68,7 @@ function actions(){
   const mine=state?.people?.find(p=>p.id===state.me);
   const host=mine?.role==='host',admitted=!!mine;
   $('record').hidden=!host||!!state?.active;
-  $('record').disabled=!ready||!state?.people?.filter(p=>p.admitted).every(p=>p.consent&&p.online);
+  $('record').disabled=!ready||!state?.people?.filter(p=>p.admitted).every(p=>p.consent&&p.online&&p.mediaReady);
   $('stop').hidden=!rec?.live&&!state?.active;
   $('stop').textContent=host?'Aufnahme beenden':'Aufnahme für alle beenden';
   $('share').hidden=!admitted||!state?.flags?.includes('screen')||!navigator.mediaDevices?.getDisplayMedia;
@@ -89,7 +89,7 @@ async function snapshot(s){
     previousRoster=fingerprint;
     $('people').replaceChildren(...s.people.map(p=>{
       const li=document.createElement('li');
-      const status=!p.admitted?'wartet':!p.online?'getrennt':p.consent?'bereit':'noch keine Zustimmung';
+      const status=!p.admitted?'wartet':!p.online?'getrennt':!p.mediaReady?'verbindet Medien …':p.consent?'bereit':'noch keine Zustimmung';
       li.textContent=p.name+' · '+status;
       if(!p.admitted){
         const button=document.createElement('button');button.textContent='Einlassen';
