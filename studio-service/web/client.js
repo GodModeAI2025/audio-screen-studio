@@ -23,7 +23,9 @@ function action(id,fn,event='click'){
   });
 }
 async function api(route,body,headers={},token=seat?.token){
-  const res=await fetch('/v1/'+route,{method:!body?'GET':body instanceof ArrayBuffer?'PUT':'POST',
+  // A stalled TCP connection must not keep the entire persistent upload queue busy.
+  const timeout=body instanceof ArrayBuffer&&body.byteLength>1024*1024?60000:15000;
+  const res=await fetch('/v1/'+route,{signal:AbortSignal.timeout(timeout),method:!body?'GET':body instanceof ArrayBuffer?'PUT':'POST',
     headers:{...headers,...(token?{Authorization:'Bearer '+token}:{})},redirect:'error',
     body:!body?undefined:body instanceof ArrayBuffer?body:JSON.stringify(body)});
   const obj=await res.json();

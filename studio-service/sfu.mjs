@@ -99,6 +99,10 @@ export async function makeSFU(server,store,access,cfg){
   function still(l){check(links.get(l.id)===l&&l.ws.readyState===1,409,'Die Verbindung wurde ersetzt.')}
   async function rpc(l,op,b){
     still(l);
+    if(op==='clock'){
+      store.member(l.token,true);
+      return {serverTime:Date.now()};
+    }
     const m=store.member(l.token);
     if(op==='act'){
       return command(m,b);
@@ -183,7 +187,7 @@ export async function makeSFU(server,store,access,cfg){
             link={...m,ws,token,transports:new Map(),producers:new Map(),consumers:new Map()};
             const old=links.get(m.id);links.set(m.id,link);
             if(old){drop(old);old.ws.close(4009,'Anderes Fenster aktiv')}
-            send(ws,{id,result:{id:m.id}});
+            send(ws,{id,result:{id:m.id,serverTime:Date.now()}});
             sync(m.room);
           }else{
             send(ws,{id,result:await rpc(link,msg.op,msg.data)});

@@ -95,7 +95,7 @@ export async function serve(cfg){
   await new Promise((ok,no)=>{server.once('error',no); server.listen(cfg.port??0,cfg.bind||'127.0.0.1',ok)});
   const url=cfg.origin||'http://127.0.0.1:'+server.address().port;
   cfg.origin=url;
-  return {store,url,close:async()=>{
+  return {store,url,port:server.address().port,close:async()=>{
     live.close();server.closeAllConnections();
     await new Promise(r=>server.close(r));store.db.close();
   }};

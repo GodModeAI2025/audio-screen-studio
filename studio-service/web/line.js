@@ -1,5 +1,26 @@
 import { Device } from 'mediasoup-client';
 
+// Estimate server time on a monotonic clock. Use the shortest recent
+// round trip to reduce queueing effects, never an offset from the guest's
+// wall clock. A discontinuity falls back to the timestamp of the event.
+export class SessionClock {
+  samples=[];
+  measure(server,sent,received){
+    const rtt=received-sent;
+    if(!Number.isSafeInteger(server)||!Number.isFinite(rtt)||rtt<0||rtt>3000)return;
+    const offset=server-(sent+received)/2;
+    this.samples=[...this.samples.slice(-5),{rtt,offset,received}];
+  }
+  arrival(stamp,now){
+    const samples=this.samples.filter(s=>now>=s.received&&now-s.received<=30000);
+    if(!samples.length)return stamp;
+    const best=samples.reduce((a,b)=>a.rtt<=b.rtt?a:b);
+    const estimated=Math.round(now+best.offset);
+    if(Math.abs(estimated-stamp)>5000)return stamp;
+    return Math.max(stamp,estimated);
+  }
+}
+
 // The call and the local recorder deliberately have different lifetimes.
 // A new SFU transport never stops an input track or starts a duplicate recorder.
 export class Line {
@@ -25,16 +46,26 @@ export class Line {
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
     const socket=new WebSocket(url);
     this.socket=socket;
+    this.clock=new SessionClock();
     this.status('connecting','Verbindung wird aufgebaut …');
-    socket.onopen=()=>this.rpc('auth',{token:this.token}).catch(()=>socket.close());
+    this.dial=setTimeout(()=>this.reconnect(socket),12000);
+    socket.onopen=()=>{
+      if(socket!==this.socket||this.finished)return;
+      this.rpc('auth',{token:this.token}).then(()=>{
+        if(socket!==this.socket||this.finished)return;
+        clearTimeout(this.dial);
+        this.pulse=setTimeout(()=>this.probe(socket),4000);
+      }).catch(()=>socket.close());
+    };
     socket.onmessage=({data})=>{
-      if(socket!==this.socket)return;
+      if(socket!==this.socket||this.finished)return;
       const msg=JSON.parse(data);
       if(msg.id){
         const p=this.wait.get(msg.id);
         if(!p)return;
         this.wait.delete(msg.id);
         clearTimeout(p.timer);
+        if(p.measure)this.clock.measure(msg.result?.serverTime,p.sent,performance.now());
         if(msg.error)p.reject(new Error(msg.error));
         else p.resolve(msg.result);
         return;
@@ -43,7 +74,7 @@ export class Line {
       case 'state':
         this.snapshot=msg.data;
         this.connected=true;
-        this.state(msg.data);
+        this.state({...msg.data,serverTime:this.clock.arrival(msg.data.serverTime,performance.now())});
         if(msg.data.waiting)this.status('waiting','Die Leitung lässt dich ein.');
         else {
           if(!this.boot)this.boot=this.start(socket).catch(e=>this.fail(socket,e));
@@ -54,18 +85,28 @@ export class Line {
       case 'removed': this.remove(msg.data.id);break;
       }
     };
-    socket.onclose=ev=>{
-      if(socket!==this.socket)return;
-      this.reset();
-      if(this.finished)return;
-      if([4003,4009].includes(ev.code)){
-        this.finished=true;
-        this.status('ended',ev.code===4009?'Dieses Studio ist bereits in einem anderen Fenster geöffnet.':'Der Studiozugang wurde beendet.');
-      }else{
-        this.status('offline','Verbindung unterbrochen. Lokale Aufnahme bleibt aktiv, sofern gestartet.');
-        this.timer=setTimeout(()=>this.open(),Math.min(6000,400*2**Math.min(4,this.attempts++)));
-      }
-    };
+    socket.onclose=ev=>this.reconnect(socket,ev.code);
+  }
+  async probe(socket){
+    if(socket!==this.socket||this.finished)return;
+    try{
+      await this.rpc('clock',{},7500);
+      if(socket===this.socket&&!this.finished)this.pulse=setTimeout(()=>this.probe(socket),4000);
+    }catch{this.reconnect(socket)}
+  }
+  reconnect(socket,code){
+    if(socket!==this.socket||this.finished)return;
+    // Do not wait for an operating system timeout or a missing close handshake.
+    this.socket=null;
+    this.reset();
+    socket.close();
+    if([4003,4009].includes(code)){
+      this.finished=true;
+      this.status('ended',code===4009?'Dieses Studio ist bereits in einem anderen Fenster geöffnet.':'Der Studiozugang wurde beendet.');
+    }else{
+      this.status('offline','Verbindung unterbrochen. Lokale Aufnahme bleibt aktiv, sofern gestartet.');
+      this.timer=setTimeout(()=>this.open(),Math.min(6000,400*2**Math.min(4,this.attempts++)));
+    }
   }
   checkMedia(socket){
     if(socket!==this.socket||!this.connected||this.finished)return;
@@ -94,7 +135,7 @@ export class Line {
     }
   }
   reset(){
-    clearTimeout(this.mediaTimeout);
+    clearTimeout(this.mediaTimeout);clearTimeout(this.pulse);clearTimeout(this.dial);
     this.flowing=undefined;
     this.connected=false;
     for(const p of this.wait.values()){clearTimeout(p.timer);p.reject(new Error('Verbindung getrennt.'))}
@@ -108,12 +149,12 @@ export class Line {
     this.finished=true;clearTimeout(this.timer);
     this.socket?.close();this.reset();this.inputs.clear();
   }
-  rpc(op,data={}){
+  rpc(op,data={},timeout=10000){
     return new Promise((resolve,reject)=>{
       if(this.socket?.readyState!==1)return reject(Error('Verbindung fehlt.'));
       const id=++this.serial;
-      const timer=setTimeout(()=>{this.wait.delete(id);reject(Error('Zeitüberschreitung beim Verbindungsaufbau.'))},10000);
-      this.wait.set(id,{resolve,reject,timer});
+      const timer=setTimeout(()=>{this.wait.delete(id);reject(Error('Zeitüberschreitung beim Verbindungsaufbau.'))},timeout);
+      this.wait.set(id,{resolve,reject,timer,measure:op==='auth'||op==='clock',sent:performance.now()});
       this.socket.send(JSON.stringify({id,op,data}));
     });
   }
