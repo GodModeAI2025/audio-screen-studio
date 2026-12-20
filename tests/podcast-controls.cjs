@@ -118,7 +118,11 @@ async function run(){
     assert.equal(chapters.chapters[0].title,"Anfang")
     await h.locator("#podNotes button").first().click()
     await h.locator("#podNotes .btn-danger").first().click();await h.click("#podYes")
-    assert.equal(await h.locator("#podNotes input").count(),1)
+    // Chromium dispatches the dialog close event after the click returns.
+    await h.waitForFunction(()=>document.querySelectorAll("#podNotes input").length===1)
+    assert.equal(await h.locator("#podNotes input").inputValue(),"Kapitel 1")
+    const remaining=JSON.parse((await download(h,"#podJson","nach-loeschen.json")).toString())
+    assert.deepEqual(remaining.chapters,chapters.chapters.slice(1))
     await h.click("#podExit")
     await h.waitForSelector("#podProjects button:visible")
     await audit(h,"Archiv")
