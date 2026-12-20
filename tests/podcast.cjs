@@ -197,7 +197,7 @@ async function editorChecks(host,n) {
   assert.equal(await last.locator('input[type=number]').inputValue(),"74")
   assert.equal(Number(await host.inputValue("#podFrom")),.05)
   assert.equal(Number(await host.inputValue("#podTo")),1.2)
-  await host.click("#podReset")
+  await host.click("#podReset");await host.click("#podYes")
   assert.equal(await last.locator('[data-silence]').getAttribute("aria-pressed"),"false")
   assert.equal(await last.locator('input[type=number]').inputValue(),"0")
   const chapters=JSON.parse((await download(host,"#podJson","kapitel.json")).toString())
