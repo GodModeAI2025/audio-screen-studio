@@ -52,3 +52,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Aufnahmen sind als Aktionen mit Zielbezug ausgezeichnet. Eingabetaste und Leertaste öffnen die Auswahl.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Wiedergabe ab der gewählten Zeile deutlich beschriften
+
+Bei gleicher angezeigter Sekunde unterscheidet der zugängliche Name die Transkriptzeile. Die Löschaktion bezieht sich auf die ausgewählte Aufnahme. Getestet mit synthetischem Ton, zwei Sprungzielen und Löschabbruch.

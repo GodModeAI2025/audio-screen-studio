@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='state'
+const hooks='renderWorkspace,state'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -134,6 +134,33 @@ async function main(engine){
  assert.match(await b.locator('#metadataHistory').textContent(),/Stand B/)
  assert.deepEqual(await stamp(b),blob)
  await a.context().close()
+ {
+  const screen=await page()
+  await screen.setViewportSize({width:320,height:800})
+  await screen.evaluate(()=>{
+   const rec=testApi.state.recordings[0]
+   rec.transcript=[2.1,2.7].map((start,i)=>({start,text:'Beispiel',id:String(i)}))
+   testApi.renderWorkspace()
+  })
+  await screen.waitForFunction(()=>document.querySelector('#playerAudio').readyState>0)
+  for(const [i,t] of [2.7,2.1].entries()){
+   const target=screen.getByRole('button',{name:'00:02 · Wiedergabe ab Zeile '+(2-i)+' starten',exact:true})
+   assert.equal(await target.count(),1)
+   await target.press('Enter')
+   const actual=await screen.evaluate(()=>{const el=document.querySelector('#playerAudio');el.pause();return el.currentTime})
+   assert.ok(Math.abs(actual-t)<0.3,String(actual))
+  }
+  const remove=screen.getByRole('button',{name:'Ausgewählte Aufnahme löschen',exact:true})
+  await remove.click()
+  assert.equal(await screen.locator('[data-rec]').count(),1)
+  screen.removeAllListeners('dialog')
+  screen.on('dialog',d=>d.accept())
+  await remove.click()
+  await screen.waitForSelector('#workspaceCard',{state:'hidden'})
+  assert.equal(await screen.locator('[data-rec]').count(),0)
+  assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+  await screen.context().close()
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
  console.log(engine,'OK')
  }finally{await browser.close()}

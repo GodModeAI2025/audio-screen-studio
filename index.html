@@ -294,7 +294,7 @@
             <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;padding-top:18px">
               <button type="button" id="btnDlWebm" class="btn-sm btn-pale">Originalaufnahme herunterladen</button>
               <button type="button" id="btnDlWav" class="btn-sm">Als .wav exportieren</button>
-              <button type="button" id="btnDelRec" class="btn-sm btn-danger">Löschen</button>
+              <button type="button" id="btnDelRec" class="btn-sm btn-danger">Ausgewählte Aufnahme löschen</button>
             </div>
           </div>
 
@@ -936,11 +936,11 @@
       // Transcript
       const tBox = document.getElementById("transcriptList");
       const segs = (rec.transcript || []).sort((a, b) => a.start - b.start);
-      tBox.innerHTML = segs.length ? segs.map(s =>
+      tBox.innerHTML = segs.length ? segs.map((s,i) =>
         '<div class="seg-row">' +
-          '<button type="button" class="ts-btn" data-jump="' + s.start + '">' + fmtSec(s.start) + '</button>' +
-          '<input type="text" aria-label="Transkript bei '+fmtSec(s.start)+'" value="' + esc(s.text) + '" data-seg-edit="' + esc(s.id) + '" style="flex:1;padding:5px 8px">' +
-          '<button type="button" class="btn-sm no-print" data-seg-del="' + esc(s.id) + '" title="Transkriptzeile bei '+fmtSec(s.start)+' löschen" >✕</button>' +
+          '<button type="button" class="ts-btn" aria-label="'+fmtSec(s.start)+' · Wiedergabe ab Zeile '+(i+1)+' starten" title="Wiedergabe ab Zeile '+(i+1)+' starten" data-jump="' + s.start + '">' + fmtSec(s.start) + '</button>' +
+          '<input type="text" aria-label="Transkriptzeile '+(i+1)+' bei '+fmtSec(s.start)+'" value="' + esc(s.text) + '" data-seg-edit="' + esc(s.id) + '" style="flex:1;padding:5px 8px">' +
+          '<button type="button" class="btn-sm no-print" data-seg-del="' + esc(s.id) + '" title="Transkriptzeile '+(i+1)+' bei '+fmtSec(s.start)+' löschen" >✕</button>' +
         '</div>'
       ).join("") : '<div style="color:var(--sub);font-size:13px">Noch kein Transkript. Füge unten eine zeitgestempelte Zeile hinzu oder nutze die Live-Transkription.</div>';
 
