@@ -233,9 +233,9 @@ struct EditorView: View {
     private func edit(key: String, op: String, start: Double, end: Double) async throws {
         guard !exporting, self.key == key, let folder, let player else { return }
         if op == "preview" {
-            player.currentItem?.forwardPlaybackEndTime = CMTime(seconds: end, preferredTimescale: 48000)
+            player.currentItem?.forwardPlaybackEndTime = VoiceFile.position(end)
             let ok = await player.seek(
-                to: CMTime(seconds: start, preferredTimescale: 48000), toleranceBefore: .zero, toleranceAfter: .zero
+                to: VoiceFile.position(start), toleranceBefore: .zero, toleranceAfter: .zero
             )
             if ok && self.key == key { player.play() }
         } else {

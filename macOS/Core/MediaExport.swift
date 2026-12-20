@@ -218,8 +218,8 @@ enum MediaExport {
                 asset: asset, presetName: video ? AVAssetExportPresetHighestQuality : AVAssetExportPresetAppleM4A)
         else { throw StudioError("Für dieses Format ist nur der Originalexport verfügbar.") }
         exporter.timeRange = CMTimeRange(
-            start: CMTime(seconds: from, preferredTimescale: 48000),
-            end: CMTime(seconds: min(until, seconds), preferredTimescale: 48000))
+            start: VoiceFile.position(from),
+            end: VoiceFile.position(min(until, seconds)))
         try await exporter.export(to: destination, as: video ? .mov : .m4a)
     }
 }

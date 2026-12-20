@@ -62,7 +62,7 @@ struct SoundPreview: View {
     func seek(_ seconds: Double) {
         player.currentItem?.forwardPlaybackEndTime = .invalid
         player.seek(
-            to: CMTime(seconds: seconds, preferredTimescale: 48000), toleranceBefore: .zero, toleranceAfter: .zero)
+            to: VoiceFile.position(seconds), toleranceBefore: .zero, toleranceAfter: .zero)
     }
     func toggle() {
         if player.rate > 0 {

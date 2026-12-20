@@ -13,8 +13,17 @@ struct VoiceFile: @unchecked Sendable {
     let startFrame: Int64
     let frameCount: Int64
     static let rate = 48000
+    // CMTime(seconds:preferredTimescale:) truncates sub-frame positions.
+    // Preview and export share the nearest 48 kHz sample boundary.
+    static func position(_ seconds: Double) -> CMTime {
+        guard let frame = Int64(exactly: (seconds * Double(rate)).rounded()) else { return .invalid }
+        return CMTime(value: frame, timescale: Int32(rate))
+    }
+    static func aligned(_ time: CMTime) -> CMTime {
+        CMTimeConvertScale(time, timescale: Int32(rate), method: .roundHalfAwayFromZero)
+    }
     static func frames(_ time: CMTime) -> Int64 {
-        CMTimeConvertScale(time, timescale: Int32(rate), method: .roundHalfAwayFromZero).value
+        aligned(time).value
     }
     var endFrame: Int64 { startFrame + frameCount }
 }

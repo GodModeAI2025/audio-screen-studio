@@ -57,7 +57,8 @@ final class PodcastMix: @unchecked Sendable {
             let original = try await input.load(.timeRange)
             try checkStudio(
                 original.duration.isNumeric && original.duration.seconds > 0, "Die Spur von \(item.name) ist leer.")
-            let begin = CMTime(value: item.atUs - first, timescale: 1_000_000)
+            let offset = CMTime(value: item.atUs - first, timescale: 1_000_000)
+            let begin = type == .audio ? VoiceFile.aligned(offset) : offset
             try lane.insertTimeRange(original, of: input, at: begin)
             var effective = original.duration
             if type == .audio {
@@ -67,6 +68,7 @@ final class PodcastMix: @unchecked Sendable {
                 if let file = try? AVAudioFile(forReading: url), file.length > 0 {
                     effective = CMTime(value: file.length, timescale: Int32(file.processingFormat.sampleRate))
                 }
+                effective = VoiceFile.aligned(effective)
                 sources.append(
                     VoiceFile(
                         source: source, track: input, range: original, name: item.id,
@@ -113,13 +115,12 @@ final class PodcastMix: @unchecked Sendable {
     }
 
     func export(from: Double, until: Double, volumes: [String: Double], to url: URL) async throws {
-        let hz: Int32 = 48000
         try checkStudio(
             from.isFinite && until.isFinite && from >= 0 && until > from && until <= duration + 0.000001,
             "Prüfe Anfang und Ende der Mischung.")
         try checkStudio(speakers.keys.contains { (volumes[$0] ?? 1) > 0 }, "Alle Stimmen sind stumm.")
-        let start = CMTime(seconds: from, preferredTimescale: hz)
-        let end = CMTime(seconds: until, preferredTimescale: hz)
+        let start = VoiceFile.position(from)
+        let end = VoiceFile.position(until)
         let range = CMTimeRange(start: start, end: end)
         try checkStudio(range.duration.value > 0, "Wähle einen längeren Ausschnitt.")
         let dir = url.deletingLastPathComponent()

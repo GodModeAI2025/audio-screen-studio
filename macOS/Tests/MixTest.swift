@@ -73,6 +73,23 @@ import Foundation
             tailData.count == 16844 && tailData.suffix(16000) == full.suffix(16000),
             "Später Schnitt hat andere Abtastwerte.")
         print("PASS Spätschnitt und Ende des gesamten Exports sind abtastgenau identisch.")
+        // 1.7 ms puts a voice 81.6 output frames after the first voice.
+        // Match the nearest sample at both edges, including the final frame.
+        let delayed = try voice("Versatz", 48000, 440, 39_700)
+        let staggered = try await PodcastMix.prepare([a, delayed], folder: folder)
+        let all = folder.appendingPathComponent("Versatz-Gesamt.wav")
+        let solo = folder.appendingPathComponent("Versatz-Solo.wav")
+        try await staggered.export(from: 0, until: staggered.duration, volumes: [a.id: 0], to: all)
+        try await staggered.export(from: 0.0017, until: staggered.duration, volumes: [a.id: 0], to: solo)
+        let allBytes = try Data(contentsOf: all)
+        let soloBytes = try Data(contentsOf: solo)
+        try checkStudio(
+            allBytes.count == 44 + 144082 * 2 && soloBytes.count == 44 + 144000 * 2
+                && allBytes.dropFirst(44).prefix(82 * 2).allSatisfy { $0 == 0 }
+                && allBytes.dropFirst(44 + 82 * 2) == soloBytes.dropFirst(44)
+                && allBytes.suffix(2) != Data([0, 0]),
+            "Versetztes Signal abgeschnitten. \((allBytes.count - 44) / 2) statt 144082 Samples.")
+        print("PASS 1,7 ms Startversatz · 82 leere und 144000 Nutzsamples bis zur Schnittkante.")
         if let source = ProcessInfo.processInfo.environment["STUDIO_MIX_FIXTURE"] {
             let directory = URL(fileURLWithPath: source)
             let album = try JSONDecoder().decode(
