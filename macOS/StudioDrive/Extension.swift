@@ -16,6 +16,11 @@ final class StudioDriveExtension:NSObject,NSFileProviderReplicatedExtension {
         if case .success(let drive)=storage{
             worker=Task{
                 repeat{
+                    if let recovered=try? MediaImport.recover(drive.store),!recovered.isEmpty{
+                        let manager=NSFileProviderManager(for:domain)
+                        try? await manager?.signalEnumerator(for:.rootContainer)
+                        try? await manager?.signalEnumerator(for:.workingSet)
+                    }
                     for room in (try? drive.store.rooms()) ?? [] where room.isRemote{
                         if Task.isCancelled{return}
                         if let pending=try? drive.store.takes(room.id),pending.contains(where:{$0.kind=="asset" && !$0.acked}){
@@ -34,7 +39,7 @@ final class StudioDriveExtension:NSObject,NSFileProviderReplicatedExtension {
     func item(for identifier:NSFileProviderItemIdentifier,request:NSFileProviderRequest,completionHandler:@escaping(NSFileProviderItem?,Error?)->Void)->Progress{
         let p=Progress(totalUnitCount:1)
         queue.async{
-            defer{p.completedUnitCount=1}
+            defer{p.completedUnitCount=p.totalUnitCount}
             do{completionHandler(try self.storage.get().item(identifier),nil)}catch{completionHandler(nil,error)}
         }
         return p
@@ -42,7 +47,7 @@ final class StudioDriveExtension:NSObject,NSFileProviderReplicatedExtension {
     func fetchContents(for itemIdentifier:NSFileProviderItemIdentifier,version requestedVersion:NSFileProviderItemVersion?,request:NSFileProviderRequest,completionHandler:@escaping(URL?,NSFileProviderItem?,Error?)->Void)->Progress{
         let p=Progress(totalUnitCount:1)
         queue.async{
-            defer{p.completedUnitCount=1}
+            defer{p.completedUnitCount=p.totalUnitCount}
             do{
                 guard let manager=NSFileProviderManager(for:self.domain)else{throw NSFileProviderError(.providerNotFound)}
                 let pair=try self.storage.get().copy(itemIdentifier,to:manager.temporaryDirectoryURL())
@@ -54,10 +59,14 @@ final class StudioDriveExtension:NSObject,NSFileProviderReplicatedExtension {
     func createItem(basedOn itemTemplate:NSFileProviderItem,fields:NSFileProviderItemFields,contents url:URL?,options:NSFileProviderCreateItemOptions,request:NSFileProviderRequest,completionHandler:@escaping(NSFileProviderItem?,NSFileProviderItemFields,Bool,Error?)->Void)->Progress{
         let p=Progress(totalUnitCount:1)
         queue.async{
-            defer{p.completedUnitCount=1}
+            defer{p.completedUnitCount=p.totalUnitCount}
             do{
                 guard let url,!p.isCancelled else{throw CocoaError(.userCancelled)}
-                let created=try self.storage.get().add(source:url,name:itemTemplate.filename,parent:itemTemplate.parentItemIdentifier)
+                let created=try self.storage.get().add(source:url,name:itemTemplate.filename,parent:itemTemplate.parentItemIdentifier){written,total in
+                    if p.isCancelled{throw CancellationError()}
+                    p.totalUnitCount=total
+                    p.completedUnitCount=written
+                }
                 completionHandler(created,[],false,nil)
                 NSFileProviderManager(for:self.domain)?.signalEnumerator(for:.workingSet){_ in}
             }catch{completionHandler(nil,[],false,error)}

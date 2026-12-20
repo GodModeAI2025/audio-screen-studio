@@ -21,6 +21,13 @@ extension StudioModel {
         do{try refreshFiles()}catch{present(error);return}
         var warnings=[String]()
         let store=journal
+        if !isRecording && takes.contains(where:{$0.kind=="asset" && !$0.closed}) {
+            do{
+                let imported=try await Task.detached{try MediaImport.recover(store)}.value
+                if !imported.isEmpty{try refreshFiles()}
+                for t in imported{pingFinder(t)}
+            }catch{warnings.append(error.localizedDescription)}
+        }
         let liveID=currentStudio?.id
         let selected=rooms.filter{$0.isRemote}.sorted{($0.id==liveID ? 0:1)<($1.id==liveID ? 0:1)}
         for room in selected{
@@ -43,7 +50,7 @@ extension StudioModel {
         if fresh != transportMessage{transportMessage=fresh}
         do{try refreshFiles()}catch{present(error)}
         if !isRecording && !finishing{
-            for t in takes where !t.exported && t.closed && t.total>0 && !rendering.contains(t.id) {
+            for t in takes where !(t.kind=="asset" && t.interrupted) && !t.exported && t.closed && t.total>0 && !rendering.contains(t.id) {
                 guard let r=rooms.first(where:{$0.id==t.room}) else{continue}
                 if !r.isRemote || r.role != "host" || completed.contains(t.id) || verifiedPartial.contains(t.id) || (t.interrupted && albums[t.id]==nil) || t.kind=="asset" {
                     await assemble(t.id)

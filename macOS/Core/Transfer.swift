@@ -79,29 +79,3 @@ actor Transfer {
         return result
     }
 }
-
-enum MediaImport {
-    static let formats:Set<String>=["wav","mov","mp4","webm","weba","m4a","aac","flac","mp3","aif","aiff","caf","m4v","ogg"]
-    static func add(_ url:URL,name:String?=nil,room:Studio,journal:Journal)throws->Take{
-        let fileName=name ?? url.lastPathComponent
-        let ext=(fileName as NSString).pathExtension.lowercased()
-        try checkStudio(formats.contains(ext) && fileName.count<=128 && !fileName.contains("/") && fileName==StudioPaths.safe(fileName,max:128),"Eine unterstützte Audio- oder Videodatei wählen.")
-        try checkStudio(room.role=="host","Nur die Leitung darf Medien importieren.")
-        let info=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
-        try checkStudio(info.isRegularFile==true && info.isSymbolicLink != true && (info.fileSize ?? 0)>0,"Die Quelldatei ist leer oder kein reguläres Medium.")
-        try StudioPaths.writable(journal.root,reserve:2_000_000_000+Int64(info.fileSize ?? 0)*2)
-        let id=UUID().uuidString.lowercased(),file=try FileHandle(forReadingFrom:url)
-        defer{try? file.close()}
-        try journal.start(room,id:id,title:fileName,start:clockMS(),kind:"asset")
-        do {
-            var n=0
-            while let data=try file.read(upToCount:2*1024*1024),!data.isEmpty{
-                try journal.append(id,member:room.member,lane:.asset,at:0,duration:0,format:ext,data:data)
-                n+=data.count
-            }
-            try checkStudio(n==info.fileSize,"Das Medium wurde während des Imports verändert.")
-            try journal.close(id)
-        }catch{try? journal.close(id,note:error.localizedDescription);throw error}
-        return try journal.take(id)
-    }
-}

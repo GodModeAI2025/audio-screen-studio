@@ -1,7 +1,7 @@
 // Real native provider adapter, media and service, but no system domain or hardware.
 import {serve} from '../main.mjs';
 import {secret} from '../store.mjs';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,renameSync,writeFileSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
@@ -32,6 +32,23 @@ try {
   const db=service.store;
   assert.equal(db.list('SELECT * FROM takes').length,1);
   assert.equal(db.list('SELECT * FROM chunks').length,3);
+  const child=spawn(process.argv[2],[dir,'interrupt'],{timeout:25000,killSignal:'SIGKILL',stdio:['pipe','pipe','inherit']});
+  const ended=once(child,'exit');
+  try{
+    child.stdin.end(JSON.stringify(data));
+    const [stage]=await Promise.race([once(child.stdout,'data'),ended.then(()=>{throw Error('Kein Teilimport')})]);
+    assert.match(stage.toString(),/Erster Abschnitt/);
+    await run('parallel');
+    assert.equal(db.list('SELECT * FROM chunks').length,3);
+  }finally{child.kill('SIGKILL')}
+  assert.equal((await ended)[1],'SIGKILL');
+  renameSync(join(dir,'Intro.wav'),join(dir,'Original.wav'));
+  writeFileSync(join(dir,'Intro.wav'),'Unabhängige Änderung');
+  await run('recover');
+  const chunks=db.list("SELECT data FROM chunks c JOIN takes t ON c.take=t.id WHERE t.title='Fortsetzung.wav' ORDER BY seq");
+  assert.equal(chunks.length,3);
+  assert.deepEqual(Buffer.concat(chunks.map(x=>x.data)),readFileSync(join(dir,'Original.wav')));
+  assert.equal(readFileSync(join(dir,'Intro.wav'),'utf8'),'Unabhängige Änderung');
 }finally{
   if(service)await service.close();
   rmSync(dir,{recursive:true});

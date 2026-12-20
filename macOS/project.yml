@@ -82,6 +82,7 @@ targets:
       - path: Core/Stop.swift
       - path: Core/Transport.swift
       - path: Core/Transfer.swift
+      - path: Core/MediaImport.swift
   riverside:
     platform: macOS
     type: tool

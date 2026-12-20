@@ -57,6 +57,8 @@ struct RecordingCard:View {
     let take:Take,studio:Studio?,model:StudioModel
     var status:String{
         if model.verifiedPartial.contains(take.id){return "Teilaufnahme · verfügbare Spuren empfangen"}
+        if take.kind=="asset" && !take.closed{return "Import läuft"}
+        if take.kind=="asset" && take.interrupted{return "Import unvollständig"}
         if take.interrupted{return "Teilaufnahme"}
         if !take.closed{return "Aufnahme läuft"}
         if studio?.isRemote != true{return "Auf diesem Mac"}
@@ -106,10 +108,10 @@ struct RecordingCard:View {
                         Task{await model.assemble(take.id)}
                     }.labelStyle(.iconOnly)
                     .help("Fehlende oder geänderte Exporte aus den gesicherten Abschnitten wiederherstellen. Vorhandene Medien bleiben erhalten.")
-                }else if take.closed && take.total>0 {
+                }else if take.closed && take.total>0 && !(take.kind=="asset" && take.interrupted) {
                     Button("Vorhandene Spuren sichern"){Task{await model.assemble(take.id)}}
                 }
-                if studio?.isRemote==true && !model.completed.contains(take.id) && !model.verifiedPartial.contains(take.id) && (studio?.role=="host" || !take.acked){
+                if studio?.isRemote==true && !(take.kind=="asset" && take.interrupted) && !model.completed.contains(take.id) && !model.verifiedPartial.contains(take.id) && (studio?.role=="host" || !take.acked){
                     Button("Empfang prüfen"){model.job{try model.journal.resumeNow(take.room);await model.syncAll()}}
                 }
             }.disabled(model.busy || model.isRecording || model.rendering.contains(take.id))

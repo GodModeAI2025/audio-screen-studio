@@ -17,6 +17,33 @@ import Foundation
         case "register":
             try journal.register(room)
             try checkStudio(try journal.takes().isEmpty,"Erwartete ein leeres Projekt.")
+        case "interrupt":
+            let parent=try drive.children(.rootContainer)[0].itemIdentifier
+            _=try drive.add(source:source,name:"Fortsetzung.wav",parent:parent){n,total in
+                precondition(n==2*1024*1024 && n<total)
+                FileHandle.standardOutput.write(Data("Erster Abschnitt gesichert\n".utf8))
+                raise(SIGSTOP)
+            }
+            throw StudioError("Die geplante Unterbrechung wurde nicht ausgelöst.")
+        case "parallel":
+            let completed=try MediaImport.recover(journal)
+            try checkStudio(completed.isEmpty,"Ein aktiver Import wurde übernommen.")
+            await drive.resume(room)
+            print("PASS Der aktive Anbieter behält den Import. Keine unvollständige Datei übertragen.")
+        case "recover":
+            let old=try journal.takes().first{$0.title=="Fortsetzung.wav"}!
+            try checkStudio(old.total==1 && !old.closed,"Erster Abschnitt fehlt.")
+            let found=try MediaImport.recover(journal)
+            try checkStudio(found.count==1 && found[0].id==old.id && found[0].total==3 && found[0].closed,"Wiederanlauf nicht eindeutig.")
+            let files=try drive.children(drive.children(.rootContainer)[0].itemIdentifier)
+            let dest=files.first{$0.filename=="Fortsetzung.wav"}!
+            let reference=dir.appendingPathComponent("Original.wav")
+            try checkStudio(try Data(contentsOf:dest.file)==Data(contentsOf:reference),"Die geänderte Quelle wurde erneut geöffnet.")
+            try checkStudio(try MediaImport.recover(journal).isEmpty,"Import wurde wiederholt.")
+            await drive.resume(room)
+            let done=try journal.take(old.id)
+            try checkStudio(done.acked && done.sent==3,"Wiederaufnahme nicht vollständig quittiert.")
+            print("PASS Nach Prozessabbruch ab Abschnitt 2 fortgesetzt. Private Kopie, Finder-Abbild und Upload vollständig.")
         case "copy":
             let folders=try drive.children(.rootContainer)
             try checkStudio(folders.count==1 && folders[0].filename==room.directory,"Das gemeinsame Projekt fehlt.")

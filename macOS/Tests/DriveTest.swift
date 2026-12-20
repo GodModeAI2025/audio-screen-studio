@@ -48,6 +48,15 @@ private final class Observer:NSObject,NSFileProviderChangeObserver {
             let result=try? provider.add(source:source,name:invalid,parent:folder)
             try checkStudio(result==nil,"Import hätte abgewiesen werden müssen.")
         }
+        do{
+            _=try provider.add(source:source,name:"Abbruch.wav",parent:folder){_,_ in throw CancellationError()}
+            throw StudioError("Abgebrochene Datei übernommen.")
+        }catch let e as CocoaError where e.code == .userCancelled{}
+        _=try MediaImport.recover(first)
+        try checkStudio(try first.takes().count==1 && !fm.fileExists(atPath:project.appendingPathComponent("Abbruch.wav").path),"Abgebrochener Import ist noch aktiv.")
+        let hidden=try fm.contentsOfDirectory(atPath:root.path).filter{$0.hasPrefix(".import-")||$0.hasPrefix(".visible-")}
+        try checkStudio(hidden.isEmpty,"Private Importkopie blieb nach Abschluss liegen.")
+        print("PASS Abbruch verwirft ausschließlich die ungesendete Kopie. Kein Wiederanlauf.")
         let noChanges=Observer()
         enumerator.enumerateChanges(for:noChanges,from:changes.anchor!)
         try checkStudio(noChanges.changed.isEmpty && noChanges.deleted.isEmpty,"Doppelter Import.")

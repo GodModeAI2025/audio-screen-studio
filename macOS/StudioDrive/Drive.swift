@@ -43,7 +43,7 @@ final class DriveIndex:@unchecked Sendable {
         self.store=store;sender=Transfer(store);self.lookup=lookup
     }
     func snapshot()throws->[StudioItem]{
-        let fm=FileManager.default,root=store.projects
+        let fm=FileManager.default,root=store.projects.resolvingSymlinksInPath()
         var list=[try StudioItem(file:root,relative:"",parent:.rootContainer,room:nil)]
         let rooms=try store.rooms()
         func visit(_ parent:URL,_ id:NSFileProviderItemIdentifier,_ room:Studio?,_ depth:Int)throws{
@@ -69,21 +69,15 @@ final class DriveIndex:@unchecked Sendable {
     func children(_ id:NSFileProviderItemIdentifier)throws->[StudioItem]{
         try snapshot().filter{$0.itemIdentifier != .rootContainer && (id == .workingSet || $0.parentItemIdentifier==id)}
     }
-    func add(source:URL,name:String,parent:NSFileProviderItemIdentifier)throws->StudioItem{
+    func add(source:URL,name:String,parent:NSFileProviderItemIdentifier,progress:((Int64,Int64)throws->Void)?=nil)throws->StudioItem{
         let folder=try item(parent)
         guard let room=folder.room,folder.capabilities.contains(.allowsAddingSubItems),name==StudioPaths.safe(name,max:128) else {throw CocoaError(.fileWriteNoPermission)}
         let target=folder.file.appendingPathComponent(name)
         try checkStudio(!FileManager.default.fileExists(atPath:target.path),"Eine gleichnamige Datei ist bereits vorhanden.")
-        let fm=FileManager.default
-        let incoming=store.root.appendingPathComponent(".import-"+UUID().uuidString)
-        defer {try? fm.removeItem(at:incoming)}
-        try fm.copyItem(at:source,to:incoming)
-        let take=try MediaImport.add(incoming,name:name,room:room,journal:store)
-        try fm.moveItem(at:incoming,to:target)
-        let relative=String(target.path.dropFirst(store.projects.path.count+1))
+        _=try MediaImport.add(source,name:name,room:room,journal:store,folder:folder.file,progress:progress)
+        let relative=String(target.path.dropFirst(store.projects.resolvingSymlinksInPath().path.count+1))
         let visible=try StudioItem(file:target,relative:relative,parent:parent,room:room)
         if room.isRemote{Task{await self.resume(room)}}
-        try store.save("importPath."+take.id,relative)
         return visible
     }
     func resume(_ room:Studio)async{

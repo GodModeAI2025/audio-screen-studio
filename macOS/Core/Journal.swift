@@ -69,9 +69,19 @@ final class Journal: @unchecked Sendable {
         try db.transaction{
             try db.run("UPDATE parts SET retryAt=0 WHERE sent=0 AND retryAt>0")
             try db.run("UPDATE takes SET state='partial',note='Die App wurde während der Aufnahme beendet. Die letzten gesicherten Abschnitte sind erhalten.' WHERE state='writing' AND kind='record'")
-            for t in try takes() where t.interrupted {
+            for t in try takes() where t.kind=="record" && t.interrupted {
                 if try read("pendingStop."+t.id,as:Bool.self)==nil{try save("pendingStop."+t.id,true)}
             }
+        }
+    }
+    func discardImport(_ id:String)throws{
+        try db.transaction{
+            let t=try take(id)
+            try checkStudio(t.kind=="asset" && !t.closed && t.sent==0,"Ein abgeschlossener Import lässt sich nicht abbrechen.")
+            try db.run("DELETE FROM parts WHERE take=?",[id])
+            try db.run("DELETE FROM roster WHERE take=?",[id])
+            try db.run("DELETE FROM takes WHERE id=?",[id])
+            try db.run("DELETE FROM settings WHERE key=?",["import."+id])
         }
     }
     func close(_ id:String,note:String="")throws{
