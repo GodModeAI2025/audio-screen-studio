@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AufnahmeStudio · Studiozugang</title>
+<link rel="stylesheet" href="/style.css"><script defer src="/client.js"></script>
+</head>
+<body>
+<header><strong><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#6248c8"/><path d="M6 14v4m5-9v14m5-18v22m5-17v12m5-8v4" stroke="white" fill="none" stroke-width="2.4" stroke-linecap="round"/></svg>AufnahmeStudio</strong><span id="status" role="status">Vorbereitung</span></header>
+<main>
+<section id="lobby">
+  <div class="lead">
+    <small>Studiozugang</small>
+    <h1 id="welcome">Dein Studio</h1>
+    <p id="intro">Öffne eine Einladung oder verwende den Zugangsschlüssel deines Dienstes.</p>
+    <a hidden id="mac">In der Mac-App öffnen</a>
+    <div id="preview"><video id="self" autoplay playsinline muted></video><span id="selfState">Vorschau ausgeschaltet</span></div>
+  </div>
+  <form id="enter">
+    <fieldset id="owner">
+      <label>Studio<input id="title" value="Meine Folge" maxlength="80"></label>
+      <label>Zugangsschlüssel<input type="password" id="secret" autocomplete="off"></label>
+    </fieldset>
+    <label>Dein Name<input id="name" required maxlength="48" autocomplete="given-name"></label>
+    <label class="inline"><input id="camera" type="checkbox" checked>Kamera mit Ton</label>
+    <button id="check" type="button">Vorschau starten</button>
+    <label class="inline"><input type="checkbox" id="consent" required>Ich stimme der Aufnahme und Übertragung meiner Spuren an den Studiobetrieb und die Leitung zu.</label>
+    <p id="privacy"></p>
+    <button class="primary" id="join" disabled>Studio betreten</button>
+  </form>
+</section>
+<section hidden id="room">
+  <div>
+    <small id="role"></small><h1 id="episode"></h1>
+    <div id="inviteArea" hidden><label>Privater Einladungslink<input readonly id="invite"></label><button id="copy">Link kopieren</button></div>
+    <div id="stage"><div id="local"></div><div id="grid" aria-label="Gespräch"></div></div>
+    <button hidden id="listen">Ton einschalten</button>
+    <div class="actions">
+      <button id="mute" aria-pressed="false">Stummschalten</button>
+      <button id="share" hidden>Bildschirm teilen</button>
+      <button id="ready" hidden>Für nächste Aufnahme zustimmen</button>
+      <button id="record" class="primary" hidden>Aufnahme starten</button>
+      <button id="stop" class="stop" hidden>Aufnahme beenden</button>
+      <button id="leave">Verlassen</button>
+    </div>
+    <p id="clock" role="status"></p><p id="saved" role="status"></p>
+    <button id="backup" hidden>Lokale Kopien anzeigen</button><div id="downloads"></div>
+  </div>
+  <aside>
+    <h2>Im Studio</h2><ul id="people"></ul>
+    <h2>Chat</h2><div id="chat" role="log" aria-live="polite"></div>
+    <form id="send"><label>Nachricht<input id="text" maxlength="800" required></label><button>Senden</button></form>
+  </aside>
+</section>
+<p id="error" role="alert"></p>
+</main>
+<footer><span>Private Sitzung · Kopfhörer empfohlen</span><a href="/Lizenzen.txt" target="_blank" rel="noopener">Lizenzen</a><a href="https://github.com/GodModeAI2025/audio-screen-studio" target="_blank" rel="noreferrer">GitHub</a></footer>
+</body></html>
