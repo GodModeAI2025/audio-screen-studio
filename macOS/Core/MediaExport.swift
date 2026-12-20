@@ -140,7 +140,9 @@ enum MediaExport {
             let input=try AVAudioFile(forReading:source)
             let format=input.processingFormat
             let first=AVAudioFramePosition((from*format.sampleRate).rounded())
-            let last=min(input.length, AVAudioFramePosition((until*format.sampleRate).rounded()))
+            // Fragmented browser AAC can report a rounded container duration.
+            // A full-track edit must include every frame the decoder exposes.
+            let last=until>=seconds-0.000001 ? input.length:min(input.length,AVAudioFramePosition((until*format.sampleRate).rounded()))
             try checkStudio(first>=0 && last>first, "Der Ausschnitt ist kürzer als ein Sample.")
             if format.channelCount==1, source.pathExtension.lowercased()=="wav" {
                 let reader=try FileHandle(forReadingFrom:source)

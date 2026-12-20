@@ -46,7 +46,7 @@ import WebKit
         guard let data=surface.representation(using:.png,properties:[:])else{throw StudioError("PNG fehlt.")}
         try data.write(to:root.appendingPathComponent(name+".png"))
     }
-    func editor(_ t:Take)async throws{
+    func editor(_ t:Take,mixing:Bool=false)async throws{
         let dir=try model.journal.directory(t)
         model.currentTake=t
         func find(_ v:NSView)->WKWebView?{
@@ -62,8 +62,8 @@ import WebKit
             return false
         }
         guard let editor else{throw StudioError("Keine Verbindung zum Schnittfenster.")}
-        try await screenshot("schnitt",sheet:true)
-        func cuts()->[URL]{((try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil)) ?? []).filter{$0.lastPathComponent.hasPrefix("Schnitt · ")}}
+        try await screenshot(mixing ? "mischung":"schnitt",sheet:true)
+        func cuts()->[URL]{((try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil)) ?? []).filter{$0.lastPathComponent.hasPrefix(mixing ? "Mischung · ":"Schnitt · ")}}
         _=try await editor.evaluateJavaScript("window.webkit.messageHandlers.edit.postMessage({session:'falsch',action:'export',start:0,end:0.2}); true")
         try await Task.sleep(for:.milliseconds(100))
         try checkStudio(cuts().isEmpty,"Unbekannter Auftrag wurde akzeptiert.")
@@ -331,6 +331,16 @@ extension StudioHarness {
         try JSONEncoder().encode(info).write(to:root.appendingPathComponent("times.json"),options:.atomic)
         try checkStudio(info.allSatisfy{$0["playable"]=="true"},"Eine Spur lässt sich nicht im Mac-Editor öffnen.")
         await model.leave()
+        model.area = .library
+        try await editor(take,mixing:true)
+        let voices=album.tracks.filter{$0.lane == .audio}
+        let mix=try await PodcastMix.prepare(voices,folder:dir)
+        try await mix.export(from:0,until:mix.duration,volumes:[:],to:root.appendingPathComponent("Mix.wav"))
+        for picture in album.tracks.filter({$0.lane == .screen || $0.lane == .video}) {
+            let video=try await PodcastMix.prepare(voices,picture:picture,folder:dir)
+            let label=picture.lane == .screen ? "Bildschirm":picture.member==guest.id ? "Gast":"Leitung"
+            try await video.export(from:0.65,until:3.85,volumes:[:],to:root.appendingPathComponent(label+".mov"))
+        }
         let reopened=try Journal(root)
         try checkStudio(try reopened.read("album."+id,as:Album.self)?.tracks.count==5,"Das Projekt ließ sich nicht wieder öffnen.")
     }

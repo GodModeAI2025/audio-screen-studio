@@ -14,6 +14,14 @@ Die App ist lokal gebaut und ad hoc signiert. Eine Freigabe mit Apple Developer 
 4. Bestätige die Aufnahme und klicke **Studio öffnen**. Gib der Folge einen Titel und wähle **Aufnahme starten**. Für eine eigene Bildschirmspur nutze das Monitorsymbol.
 5. Wähle **Aufnahme stoppen**. Unter **Aufnahmen** findest du die einzelnen Spuren. Über **Im Finder zeigen** erreichst du die Dateien und `Spuren.json` mit Zeitversatz und Dauer. **Im Editor öffnen** erstellt einen Ausschnitt als neue Datei. Ein erneuter Export lässt von dir bearbeitete Medien stehen.
 
+## Stimmen mischen und schneiden
+
+1. Öffne eine Folge unter **Aufnahmen → Im Editor öffnen**. Für eine gemeinsame Tondatei wähle **Ganze Folge · Mischung** und **Nur Ton · WAV**. Die farbigen Wellenformen zeigen die Stimmen in der Reihenfolge der Pegelregler. Aufnahmen beginnen entsprechend ihrem gespeicherten Zeitversatz.
+2. Stelle die Lautstärke für jede Person ein. Das Lautsprechersymbol schaltet eine Stimme stumm und wieder an. **Zurücksetzen** stellt alle Stimmen auf 100 %. Der Mix reserviert für jede Stimme denselben Anteil am Gesamtpegel.
+3. Wähle bei Bedarf eine Kamera oder die Bildschirmspur als Bildquelle. Für ein Bild während des gesamten Ausschnitts setze **Von** und **Bis** innerhalb des angegebenen Bildzeitraums. Mit **Ausschnitt abspielen** kannst du den Schnitt vorher anhören.
+4. **Schnitt exportieren** speichert eine neue WAV-Datei mit 48 kHz und 16 Bit in Mono oder einen MOV-Film mit dem gewählten Bild und den Stimmen. **Export teilen** übergibt das Ergebnis an die macOS-Teilen-Funktion. Die Regler gelten für das offene Schnittfenster. Exportiere deinen Mix vor dem Schließen.
+5. Für einen Ausschnitt aus nur einer Quelle wähle die einzelne Spur. Bei einem im Browser erzeugten Format, das dein Mac nicht lesen kann, bleibt die Originaldatei verfügbar.
+
 ## Einen Gast auf demselben Mac ausprobieren
 
 1. Lass den Ordner **Dienst** neben **Studio-Dienst starten.command**. Öffne die Befehlsdatei. Benötigt werden Node.js ab 24.14 und npm. Bei der Ersteinrichtung lädt das Skript die im Projekt festgelegten Pakete und den Medienprozess herunter. Lass das Terminalfenster geöffnet.

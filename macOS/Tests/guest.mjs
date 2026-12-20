@@ -11,6 +11,37 @@ import {serve} from '../../studio-service/main.mjs'
 import {secret,digest} from '../../studio-service/store.mjs'
 import {syntheticDevices} from '../../studio-service/test/media.mjs'
 
+function verifyEpisode(root,files,base){
+  function ff(path,at,...args){return execFileSync('ffmpeg',['-v','error','-ss',String(at),'-i',path,...args,'-'])}
+  function voices(path,at,length=1){
+    const audio=ff(path,at,'-t',String(length),'-ac','1','-ar','48000','-f','f32le')
+    const n=audio.length/4
+    assert.equal(n,48000*length)
+    for (const [hz,level] of [[440,0.115],[510,0.0495]]){
+      let x=0,y=0
+      for(let i=0;i<n;++i){
+        const a=2*Math.PI*hz*i/48000,s=audio.readFloatLE(i*4)
+        x+=Math.sin(a)*s;y+=Math.cos(a)*s
+      }
+      const amplitude=Math.hypot(x,y)*2/n
+      assert.ok(Math.abs(amplitude-level)<0.012,'Pegel '+hz+' bei '+at+' Sek. ergibt '+amplitude)
+    }
+  }
+  const wav=join(root,'Mix.wav')
+  const cut=files.find(x=>x.includes('Mischung · ')&&x.endsWith('.wav'))
+  assert.ok(cut)
+  assert.equal(readFileSync(join(base,cut)).length,28844)
+  const length=(readFileSync(wav).length-44)/96000
+  voices(wav,1.3);voices(wav,length-2)
+  for(const name of ['Leitung','Gast','Bildschirm']){
+    const video=join(root,name+'.mov')
+    voices(video,1)
+    const [r,g,b]=ff(video,1,'-frames:v','1','-vf','scale=1:1','-f','rawvideo','-pix_fmt','rgb24')
+    assert.ok(name==='Gast'?g>r+55&&g>b+35:name==='Bildschirm'?b>g+19&&g>r+18:g<58&&b>g+18,name+' zeigt die falsche Spur')
+  }
+  console.log('PASS Schnitt mit 14400 Samples, beide Stimmen im WAV und in drei Filmen samt richtiger Bildquelle')
+}
+
 const require=createRequire(import.meta.url),{chromium}=require('playwright')
 const app=resolve(process.argv[2]),seconds=Number(process.argv[3]||0)
 assert.ok(existsSync(join(app,'Contents/MacOS/AufnahmeStudio.debug.dylib')))
@@ -140,6 +171,7 @@ try{
     assert.match(album.note,/beendet|unterbrochen/i)
     assert.equal(server.store.list('SELECT * FROM participants WHERE complete=1 AND interrupted=1').length,1)
   }
+  if(!crash)verifyEpisode(root,files,base)
   assert.deepEqual(refused,[])
   console.log(early?'PASS Unterbrechung vor dem ersten Host-Abschnitt. Beide Gastspuren im Projekt.':crash?'PASS Wiederanlauf, Teilaufnahme erkannt und fünf Spuren im Host-Projekt gesichert':'PASS Mac als Host mit Browsergast, Chat, fünf Spuren wieder geöffnet und in AVFoundation abspielbar')
 } catch(error){
