@@ -13,3 +13,15 @@
 ## Phase 3: IndexedDB-Medienbibliothek & WAV-Encoder
 - Speicherung echter `Blob`-Objekte in `IndexedDB` (`aufnahmestudio-db`).
 - Reiner Vanilla-JS PCM-16-Bit-WAV-Encoder sowohl für die vorinstallierte Demo-Aufnahme als auch für den `.wav`-Export aufgenommener Audios.
+
+## Phase 4 · Podcast-Raum und Einzelspuren
+
+- Raumcode und QR-Code im Browser erzeugen. Einladungen im URL-Fragment auswerten. PeerServer für WebRTC-Signalisierung, optionales TURN und einen Warteraum mit Einlass durch den Host verwenden.
+- Gespräch je Gast ohne die eigene Stimme mischen. Vor der Aufnahme die Schreibfähigkeit jedes Beteiligten bestätigen. Auf allen Geräten lokale 48-kHz-PCM-Spuren über ein AudioWorklet anlegen.
+- Einzelne Tonblöcke in IndexedDB speichern, über einen geordneten Datenkanal übertragen und erst nach dem Schreiben bestätigen. Bei Wiederverbindung am letzten bestätigten Stand fortsetzen.
+
+## Phase 5 · Mehrspur-Editor und Ausgabe
+
+- Gemeinsame Zeitachse mit Abhörmix, Ausschnitt, Lautstärke, Stummschaltung, Zeitversatz, Kapiteln und nach Stimmen getrenntem Text.
+- Lokale Gastkopie für unterbrochene Spuren übernehmen. WAV-Spuren, WAV- und MP3-Mix, Transkript und Kapitel einzeln oder als ZIP exportieren.
+- Mit unabhängig erzeugten Signalen die Trennung der Spuren im Dateiexport und das Gesprächssignal jeder Person prüfen.

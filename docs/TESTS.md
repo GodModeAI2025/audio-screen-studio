@@ -91,3 +91,60 @@ CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" nod
 ```
 
 Die Schaltfläche **Deutsch installieren** richtet das Sprachpaket ein. Danach ist der Seitenkontext offline. Chrome erkennt die gesprochene Testphrase in einer simulierten Mikrofonaufnahme, im geteilten Ton einer synthetischen Bildschirmaufnahme, bei einer nachträglich verarbeiteten Aufnahme und beim Öffnen einer Datei. Der Test prüft die Textexporte, die wieder heruntergeladene Originaldatei auf Bytegleichheit und den gespeicherten Stand nach dem Neuladen. Für diese Prüfung werden weder ein physisches Mikrofon noch eine echte Bildschirmfreigabe verwendet. Die WebKit-Prüfungen belegen die Bedienung und den Umgang mit fehlender lokaler Erkennung.
+
+## Podcast-Studio
+
+### Tests einrichten
+
+Nur für die Tests werden Node.js, Playwright mit Chromium und WebKit, Python 3, FFmpeg sowie einige Prüfwerkzeuge benötigt. Für die App selbst genügt die `index.html`. Aus dem Projektordner heraus kann die Testumgebung in einem separaten Verzeichnis installiert werden.
+
+```sh
+qa_dir=$(mktemp -d)
+npm install --prefix "$qa_dir" --no-audit --no-fund --ignore-scripts playwright@1.66.1 pngjs@7.0.0 jsqr@1.4.0 axe-core@4.14.1
+export NODE_PATH="$qa_dir/node_modules"
+"$qa_dir/node_modules/.bin/playwright" install chromium webkit
+node tests/podcast.cjs --full --mixed --reconnect
+node tests/podcast.cjs --full --webkit-host --reconnect
+node tests/podcast.cjs --file --full --mixed --reconnect
+node tests/podcast-controls.cjs --axe
+node tests/podcast-controls.cjs --mixed --axe
+node tests/podcast-resume.cjs --mixed
+node tests/podcast-faults.cjs
+```
+
+Die Standardläufe ersetzen die Mikrofone durch erzeugte Signale und die WebSocket-Vermittlung durch einen lokalen Nachrichtenaustausch. Browserprofile, WebRTC, AudioWorklets, IndexedDB und Dateiexporte sind real. Bei der ICE-Verbindungssuche kann das konfigurierte STUN-Ziel kontaktiert werden. `CHROMIUM_PATH` kann auf eine lokale Chrome-Installation zeigen. `PODCAST_OUTPUT` legt den Zielordner für Testdaten fest. Prüfbilder können temporäre Einladungen der Testläufe zeigen und bleiben lokal.
+
+- `podcast.cjs` liest den QR-Code mit einem separaten Decoder und verbindet vier Browserprofile per Link und Code. Der vierte Gast wird abgewiesen. Die Testfrequenzen 381, 611, 891 und 1.121 Hz dienen als vier Stimmen. Das Kopfhörersignal jedes Gasts enthält die drei anderen Frequenzen. Die Aufnahme umfasst eine Stummschaltung, ein Kapitel und mit `--reconnect` einen erzwungenen Verbindungsabbruch.
+- `check-podcast.py` öffnet die heruntergeladene ZIP-Datei, kontrolliert die Prüfsummen, prüft die WAV-Daten und decodiert das MP3 unabhängig mit FFmpeg. Es vergleicht Länge, Trennung der vier Frequenzen, Stille in der stummgeschalteten Spur und beide Gesamtmixe. Zusätzlich werden Wiedergabe, Änderung und Rücknahme von Schnitt, Versatz und Lautstärke, Textexport und Neuladen geprüft.
+- `podcast-controls.cjs` prüft Einwilligung, Tastatur, Mikrofonwechsel, Testton, Einladungsdaten, Ablehnung, Warteraum ohne Ton, gemeinsamen Neustart nach Countdown-Abbruch und den Editor. Die Zwischenablage und das Teilen des Systems werden simuliert. Mit `--axe` werden zwölf Ansichten in zwei Größen und Farbschemata pro Lauf geprüft. Das ist keine vollständige Prüfung mit assistiven Geräten.
+- `podcast-resume.cjs` trennt die Verbindung unmittelbar vor dem Stopp. Es vergleicht die bestätigte Gastspur mit der WAV-Kopie, prüft eine vorzeitig beendete Aufnahme, einen ungültigen Import, die wiederhergestellte Datei nach Neuladen und die Löschung der zugehörigen Datensätze.
+- `podcast-faults.cjs` prüft einen falschen Code, verweigerte Mikrofonfreigabe, ungültige TURN-Konfiguration und eine simulierte Browserquote. Erzeugte Schreibfehler betreffen die Projektanlage, den ersten Tonblock, spätere Blöcke und die Abschlussdaten. Vorhandenes Audio muss als Teilaufnahme exportierbar bleiben.
+
+### Optionale Verbindungs- und Langzeitprüfungen
+
+```sh
+npm install --prefix "$qa_dir" --no-audit --no-fund --ignore-scripts node-turn@0.0.6
+node tests/podcast-turn.cjs
+node tests/podcast-turn.cjs --chrome
+PODCAST_EXTRA_SECONDS=600 node tests/podcast.cjs --full --mixed --reconnect --stream
+node tests/podcast.cjs --live --full --mixed --reconnect
+PODCAST_URL="https://godmodeai2025.github.io/audio-screen-studio/" node tests/podcast.cjs --live --full --mixed --reconnect
+```
+
+Der optionale TURN-Test richtet nur für den Testprozess einen lokalen UDP-Dienst auf `127.0.0.1` mit flüchtigen Zugangsdaten ein. Die Browser lassen ausschließlich Relay-Kandidaten zu. Die beiden WebKit-Profile erreichten im Test über diesen Weg den Datenaustausch. Ohne Relay kam bei dieser Kombination auf dem Testgerät kein Kanal zustande. Gemischte Paare und Chrome-Paare funktionierten direkt.
+
+Für den Langzeitlauf mit Chrome als Host mehrere GB freien Platz einplanen. Der Test ersetzt den nativen Speicherdialog durch ein Ziel im privaten Dateisystem des isolierten Browserprofils. Er prüft die Schreibvorgänge am echten Dateistream, öffnet das Ergebnis erneut und misst die Spuren auch während und am Ende der Aufnahme.
+
+Nur `--live` verwendet die öffentliche PeerJS-Vermittlung. `PODCAST_URL` ruft die veröffentlichte Website auf und vergleicht vor der Bedienung die gelieferte Datei mit dem lokalen Stand. Alle Teilnehmer dieses Tests laufen auf demselben Rechner. Physische Mikrofone, mobile Betriebssysteme, verschiedene Internetanschlüsse und die Freigabedialoge eines echten Geräts müssen separat geprüft werden.
+
+### Zwei deutsche Stimmen
+
+Zusätzlich zur synthetischen Datei `test.wav` aus der Solo-Prüfung eine zweite erzeugen. Das folgende Beispiel setzt die dort beschriebene macOS-Umgebung voraus.
+
+```sh
+say -v "Anna (Premium)" -r 150 -o "$fixture_dir/gast.aiff" "Hallo und herzlich willkommen. Wir sprechen heute über die Sommerferien. Ich fahre morgen mit dem Zug nach Berlin. Vielen Dank für die Einladung."
+ffmpeg -loglevel error -i "$fixture_dir/gast.aiff" -ar 48000 -ac 1 -c:a pcm_s16le "$fixture_dir/gast.wav"
+CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node tests/podcast-native.cjs --install-de "$fixture_dir/test.wav" "$fixture_dir/gast.wav"
+```
+
+Der Test verwendet zwei temporäre Chrome-Profile, erlaubt ausdrücklich die Einrichtung des deutschen Sprachpakets und weist bekannte Wörter im heruntergeladenen Markdown der richtigen Person zu. Die Sprachdaten werden synthetisch eingespielt. Das Ergebnis belegt die Zuordnung der Testphrasen. Es liefert keine allgemeine Aussage über die Erkennungsqualität bei realen Gesprächen.
