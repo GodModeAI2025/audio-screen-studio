@@ -2,6 +2,14 @@
 
 Mit [AufnahmeStudio](https://godmodeai2025.github.io/audio-screen-studio/) nimmst du allein oder mit Gästen auf. Der Modus **Solo** unterstützt Mikrofon, Bildschirm und Transkription. Im Modus **Podcast** erhält der Host eine eigene Tonspur pro Person.
 
+## Auch für macOS
+
+Die [native Mac-App](macOS/README.md) ergänzt das Browserstudio um Video. Du kannst einen Videoanruf mit bis zu vier Personen aufnehmen, eigene Kamera-, Ton- und Bildschirmspuren sichern und die Stimmen zu einer Folge mischen. Die [Kurzanleitung](macOS/START.md) erklärt die erste Aufnahme, den Gastlink und die Wiederherstellung.
+
+Eine Einzelaufnahme läuft lokal ab macOS 15. Für gemeinsame Videositzungen brauchst du den [eigenen Studiodienst](studio-service/README.md). Der Dienst speichert die übertragenen Spuren, bis der Betreiber sie entfernt. Gäste öffnen seinen Link im Browser oder auf dem Mac. Die Einladungscodes der Audioversion gehören zu einem eigenen System.
+
+[Funktionsumfang und Grenzen](spec-kit/002-riverside/spec.md) · [Prüfprotokoll](spec-kit/002-riverside/tasks.md) · [Lizenzen für App und Dienst](studio-service/QUELLEN.md)
+
 ## Podcast mit Gästen aufnehmen
 
 Öffne das [Podcast-Studio](https://godmodeai2025.github.io/audio-screen-studio/#podcast). Ein Host kann bis zu drei Gäste aufnehmen. Nutzt pro Person ein eigenes Mikrofon und Kopfhörer. So hört man die anderen Stimmen möglichst wenig auf der eigenen Spur.

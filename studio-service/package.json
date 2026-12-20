@@ -1,0 +1,28 @@
+{
+  "name": "aufnahmestudio-service",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.14.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node main.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "mediasoup": "3.34.1",
+    "mediasoup-client": "3.29.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "mediasoup@3.34.1": true
+  }
+}

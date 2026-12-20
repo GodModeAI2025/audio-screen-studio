@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<dictionary title="AufnahmeStudio">
+  <suite name="Studio" code="AuSt" description="Steuerung der aktuellen Sitzung">
+    <command name="studio command" code="AuStDoIt" description="status, open, mute, unmute, toggle-mute, start, stop oder toggle-recording">
+      <cocoa class="StudioScriptCommand"/>
+      <direct-parameter type="text"/>
+      <result type="text"/>
+    </command>
+  </suite>
+</dictionary>

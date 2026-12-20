@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundleDisplayName</key>
+	<string>AufnahmeStudio</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>StudioSharedStorage</key>
+	<string>$(STUDIO_SHARED)</string>
+	<key>StudioAccessGroup</key>
+	<string>$(STUDIO_ACCESS_GROUP)</string>
+	<key>CFBundleIconFile</key>
+	<string>Studio.icns</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.video</string>
+	<key>LSMultipleInstancesProhibited</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSCameraUseContinuityCameraDeviceType</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dein Mikrofon wird nach deiner Freigabe für Vorschau, Gespräch und die eigene Tonspur verwendet.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Die gewählte Kamera liefert die Vorschau, das Gesprächsbild und eine eigene Videospur.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Das Studio verbindet sich mit deinem Studiodienst und den eingeladenen Teilnehmern.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Der gewählte Bildschirm wird im Gespräch gezeigt und während der Aufnahme als eigene Spur gesichert.</string>
+	<key>NSAppleScriptEnabled</key>
+	<true/>
+	<key>OSAScriptingDefinition</key>
+	<string>AufnahmeStudio.sdef</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>StudioUpdateFeed</key>
+	<string>$(STUDIO_UPDATE_FEED)</string>
+	<key>StudioEd25519Key</key>
+	<string>$(STUDIO_UPDATE_ED25519)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>de.godmodeai.aufnahmestudio.join</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>aufnahmestudio</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleURLName</key>
+			<string>de.godmodeai.aufnahmestudio.compat</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(STUDIO_COMPAT_SCHEME)</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>de.godmodeai.aufnahmestudio.login</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>de.godmodeai.aufnahmestudio</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
