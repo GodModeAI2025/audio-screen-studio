@@ -100,7 +100,12 @@ struct RecordingCard:View {
                 if take.exported{
                     Button("Im Finder zeigen",systemImage:"folder"){model.reveal(take)}
                     Button("Im Editor öffnen",systemImage:"scissors"){model.currentTake=take}
-                        .disabled(studio?.isRemote==true && !model.flags.contains("editor"))
+                        .disabled(!model.mayEdit(studio))
+                        .help(model.mayEdit(studio) ? "Ausschnitt einer Spur exportieren":"Der Editor ist für dieses Studio nicht freigegeben.")
+                    Button("Originalspuren erneut sichern",systemImage:"arrow.clockwise"){
+                        Task{await model.assemble(take.id)}
+                    }.labelStyle(.iconOnly)
+                    .help("Fehlende oder geänderte Exporte aus den gesicherten Abschnitten wiederherstellen. Vorhandene Medien bleiben erhalten.")
                 }else if take.closed && take.total>0 {
                     Button("Vorhandene Spuren sichern"){Task{await model.assemble(take.id)}}
                 }

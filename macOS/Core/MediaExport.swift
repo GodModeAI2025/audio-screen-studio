@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import Foundation
 
 struct TrackFile:Identifiable, Codable, Hashable, Sendable {
@@ -12,6 +13,20 @@ struct Album:Codable,Sendable {
 }
 enum MediaExport {
     private static let fm=FileManager.default
+    // Finder and external editors may replace an exported file. Compare the
+    // finished file (including its container), not only the source chunk IDs.
+    private static func fileDigest(_ url:URL)throws->String{
+        let attributes=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey])
+        try checkStudio(attributes.isRegularFile==true && attributes.isSymbolicLink != true,"Keine reguläre Exportdatei.")
+        let handle=try FileHandle(forReadingFrom:url)
+        defer {try? handle.close()}
+        var hash=SHA256()
+        while let block=try handle.read(upToCount:1_048_576), !block.isEmpty {
+            try Task.checkCancellation()
+            hash.update(data:block)
+        }
+        return hash.finalize().map{String(format:"%02x",$0)}.joined()
+    }
     static func render(_ id:String,store:Journal)async throws->Album{
         let t=try store.take(id)
         try checkStudio(t.closed && t.total>0,"Die Aufnahme läuft noch oder enthält keine Daten.")
@@ -36,7 +51,10 @@ enum MediaExport {
                 let destination=dir.appendingPathComponent(base)
                 var out=destination
                 let known:[String:String]=try store.read("output."+id,as:[String:String].self) ?? [:]
-                if let cached=known[identity],cached==StudioPaths.safe(cached,max:180),fm.fileExists(atPath:dir.appendingPathComponent(cached).path){
+                let digestKey="fileHash."+id+"."+identity
+                if let cached=known[identity],cached==StudioPaths.safe(cached,max:180),
+                   let expected=try store.read(digestKey,as:String.self),
+                   (try? fileDigest(dir.appendingPathComponent(cached)))==expected {
                     out=dir.appendingPathComponent(cached)
                 }else{
                     let tmp=work.appendingPathComponent(base)
@@ -48,9 +66,13 @@ enum MediaExport {
                     if fm.fileExists(atPath:out.path) {
                         out=dir.appendingPathComponent(stem+" · "+UUID().uuidString.prefix(8)+"."+format)
                     }
+                    let sum=try fileDigest(tmp)
                     try fm.moveItem(at:tmp,to:out)
                     var saved=known;saved[identity]=out.lastPathComponent
-                    try store.save("output."+id,saved)
+                    try store.db.transaction{
+                        try store.save("output."+id,saved)
+                        try store.save(digestKey,sum)
+                    }
                 }
                 album.tracks.append(TrackFile(member:member,name:name,lane:lane,file:out.lastPathComponent,atUs:first.atUs,durationUs:last.endUs-first.atUs))
             }

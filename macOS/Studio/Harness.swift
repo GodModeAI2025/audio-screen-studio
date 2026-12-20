@@ -104,6 +104,15 @@ import WebKit
             }
             try await Task.sleep(for:.milliseconds(720))
             try await screenshot("start")
+            let withEditor=Studio(id:UUID().uuidString,title:"A",member:UUID().uuidString,name:"Test",role:"host",origin:"https://studio.invalid")
+            let withoutEditor=Studio(id:UUID().uuidString,title:"B",member:UUID().uuidString,name:"Test",role:"host",origin:"https://studio.invalid")
+            model.rememberTools(["editor","unbekannt"],studioID:withEditor.id)
+            try checkStudio(model.flags==["editor"] && !model.mayEdit(withoutEditor),"Unbekannte oder fremde Freigabe wurde übernommen.")
+            model.rememberTools([],studioID:withoutEditor.id)
+            try checkStudio(model.mayEdit(withEditor) && !model.mayEdit(withoutEditor),"Freigaben verschiedener Studios vermischt.")
+            let flags=try Journal(root).read("studioTools",as:[String:Set<String>].self)
+            try checkStudio(flags?[withEditor.id]==["editor"] && flags?[withoutEditor.id]==[],"Freigaben nicht wiederhergestellt.")
+            model.flags=StudioModel.offlineTools
             guard let win=NSApp.windows.first(where:{$0.isVisible && $0.canBecomeMain})else{throw StudioError("Fenster fehlt.")}
             let original=win.frame
             win.appearance=NSAppearance(named:.aqua)

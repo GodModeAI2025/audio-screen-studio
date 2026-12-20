@@ -55,6 +55,7 @@ export class Archive {
       CREATE INDEX IF NOT EXISTS byroom ON members(room);
       CREATE INDEX IF NOT EXISTS bytake ON takes(room,start);
       CREATE INDEX IF NOT EXISTS chats ON messages(room,id);
+      CREATE INDEX IF NOT EXISTS unfinished ON participants(member,complete);
     `);
   }
   one(sql,...values){return this.db.prepare(sql).get(...values)}
@@ -92,11 +93,14 @@ export class Archive {
   participants(take){
     return this.list('SELECT m.id,m.role,m.name,p.complete,p.interrupted FROM participants p JOIN members m ON m.id=p.member WHERE p.take=? ORDER BY m.rowid',take);
   }
+  hasPending(id){
+    return !!this.one('SELECT 1 FROM participants p JOIN takes t ON t.id=p.take WHERE p.member=? AND p.complete=0 AND t.stop IS NOT NULL LIMIT 1',id);
+  }
   state(m,online){
     const room=this.one('SELECT id,title,preset,branding,active,revision FROM rooms WHERE id=?',m.room);
     if(!m.admitted)return {title:room.title,waiting:true,me:m.id,serverTime:Date.now()};
     const people=this.list("SELECT id,name,role,admitted,consent FROM members WHERE room=? AND revoked=0 AND (admitted=1 OR ?='host') ORDER BY rowid",m.room,m.role)
-         .map(p=>({...p,online:online.has(p.id)}));
+         .map(p=>({...p,online:online.has(p.id),...(m.role==='host'?{pendingMedia:this.hasPending(p.id)}:{})}));
     const active=room.active?this.one('SELECT id,start,title FROM takes WHERE id=?',room.active):null;
     const chat=this.list('SELECT id,name,text,sent FROM messages WHERE room=? ORDER BY id DESC LIMIT 60',m.room).reverse();
     return {me:m.id,waiting:false,...room,active,people,chat,serverTime:Date.now()};
@@ -111,7 +115,15 @@ export class Archive {
         check(!room.active,409,'Während der Aufnahme bleibt die Besetzung gleich.');
         const g=this.one("SELECT * FROM members WHERE room=? AND id=? AND role!='host' AND revoked=0",m.room,clean(a.id));
         check(g,404);
-        if(a.op==='remove') this.run('UPDATE members SET revoked=1, consent=0 WHERE id=?',g.id);
+        if(a.op==='remove'){
+          if(this.hasPending(g.id)){
+            check(a.finishPartial===true,409,'Die Übertragung ist noch nicht abgeschlossen. Warte auf die Bestätigung oder sichere ausdrücklich eine Teilaufnahme.');
+            // The host can free a seat even after irreversible device loss. Never
+            // discard confirmed bytes or claim that a truncated take is complete.
+            this.run('UPDATE participants SET complete=1, interrupted=1 WHERE member=? AND complete=0',g.id);
+          }
+          this.run('UPDATE members SET revoked=1, consent=0 WHERE id=?',g.id);
+        }
         else {
           check(!g.admitted&&this.one('SELECT COUNT(*) n FROM members WHERE room=? AND admitted=1 AND revoked=0',m.room).n<4,409,'Höchstens vier Personen pro Studio.');
           this.run('UPDATE members SET admitted=1,role=? WHERE id=?',a.role==='producer'?'producer':'guest',g.id);

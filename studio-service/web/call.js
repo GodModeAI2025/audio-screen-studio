@@ -74,7 +74,7 @@ window.bridge={open,stop,mute,pcm,setPicture,layout:spot=>target.classList.toggl
     try{
       if(!call)throw Error('Studio ist geschlossen.');
       return await call.act(params.op,params);
-    }catch(error){status('error',error.message);throw error}
+    }catch(error){status('command',error.message);throw error}
   }
 };
 notice('loaded',true);

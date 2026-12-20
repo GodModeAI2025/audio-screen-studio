@@ -244,6 +244,8 @@ struct SessionView:View{
 }
 struct ParticipantRow:View{
     let person:Person,model:StudioModel
+    @State private var confirmPartial=false
+    private var full:Bool{ (model.liveState?.people ?? []).filter{$0.admitted==1}.count>=4 }
     var body:some View{
         VStack(alignment:.leading,spacing:6){
             HStack{
@@ -251,22 +253,33 @@ struct ParticipantRow:View{
                 Text(person.name).bold().lineLimit(1)
                 if person.role=="producer"{Text("Produktion").font(.caption)}
                 Spacer()
-                Text(person.admitted==0 ? "Wartet":person.online != true ? "Getrennt":person.mediaReady != true ? "Verbindet …":person.consent==1 ? "Bereit":"Offen").font(.caption)
+                Text(person.online != true ? "Getrennt":person.admitted==0 ? "Wartet":person.mediaReady != true ? "Verbindet …":person.consent==1 ? "Bereit":"Offen").font(.caption)
             }
-            if model.host && person.role != "host" && !model.isRecording{
+            if model.host && person.role != "host" && !model.isRecording && model.liveState?.active == nil{
+                if person.admitted==0 && full{Text("Alle vier Plätze sind belegt.").font(.callout)}
                 HStack{
                     if person.admitted==0{
                         Menu("Einlassen"){
                             Button("Als Gast"){send("admit","guest")}
                             Button("Als Produktion"){send("admit","producer")}
-                        }
+                        }.disabled(full || person.online != true)
+                        .accessibilityLabel("\(person.name) einlassen")
                     }
-                    Button("Entfernen",role:.destructive){send("remove","guest")}
-                }
+                    Button("Entfernen",role:.destructive){
+                        if person.pendingMedia==true{confirmPartial=true}else{send("remove","guest")}
+                    }
+                    .accessibilityLabel("\(person.name) entfernen")
+                    .alert("Übertragung von \(person.name) abbrechen?",isPresented:$confirmPartial){
+                        Button("Weiter übertragen",role:.cancel){}
+                        Button("Trotzdem entfernen",role:.destructive){send("remove","guest",partial:true)}
+                    }message:{
+                        Text("Nach dem Entfernen können keine weiteren Abschnitte ankommen. Bereits empfangene Teile bleiben als Teilaufnahme erhalten.")
+                    }
+                }.disabled(model.busy || !model.ready)
             }
         }
     }
-    func send(_ op:String,_ role:String){model.job{try await model.remote?.action(op,["id":person.id,"role":role])}}
+    func send(_ op:String,_ role:String,partial:Bool=false){model.job{try await model.remote?.action(op,["id":person.id,"role":role,"finishPartial":partial])}}
 }
 struct DisplayChooser:View{
     @Bindable var model:StudioModel

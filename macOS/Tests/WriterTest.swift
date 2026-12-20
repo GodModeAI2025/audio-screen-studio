@@ -66,6 +66,19 @@ import AVFoundation
         }
         let clip=try Data(contentsOf:dir.appendingPathComponent("Ton.wav"))
         try checkStudio(clip.dropFirst(44)==ref[96000..<240000],"Samples im Schnitt weichen ab.")
+        // The user can work on an export in Finder. Never return an altered export as if
+        // it were the source recording, and never overwrite their edit.
+        let edited=Data("Meine Fassung".utf8)
+        try edited.write(to:wave,options:.atomic)
+        let repaired=try await MediaExport.render(id,store:j)
+        let rebuilt=saved.appendingPathComponent(repaired.tracks.first{$0.lane == .audio}!.file)
+        guard rebuilt != wave, try Data(contentsOf:wave)==edited,try Data(contentsOf:rebuilt).dropFirst(44)==ref else {
+            print("FAIL Ein manuell geänderter Export wurde mit dem Original verwechselt oder ersetzt.")
+            exit(1)
+        }
+        let third=try await MediaExport.render(id,store:again)
+        try checkStudio(third.tracks==repaired.tracks,"Identische Spuren wurden doppelt geschrieben.")
+        print("PASS Bearbeitete Kopie erhalten, Original erneut erstellt, keine Duplikate.")
         let partial=UUID().uuidString
         try j.start(r,id:partial,title:"Unterbrochen",start:clockMS())
         try j.append(partial,member:r.member,lane:.audio,at:0,duration:1,format:"wav",data:ref)

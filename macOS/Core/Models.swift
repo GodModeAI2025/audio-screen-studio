@@ -101,6 +101,7 @@ struct Person: Codable, Identifiable, Sendable {
     var interrupted:Int?
     var online:Bool?
     var mediaReady:Bool?
+    var pendingMedia:Bool?
     var consent:Int?
     var admitted:Int?
 }

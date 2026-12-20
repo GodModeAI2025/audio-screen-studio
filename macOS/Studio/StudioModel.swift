@@ -83,7 +83,20 @@ struct Prompt:Codable,Equatable {
     var accessInput=""
     var plan:Plan?
     var liveState:StudioState?
-    var flags=Set(["screen","planner","assistant","editor"])
+    static let offlineTools=Set(["screen","planner","assistant","editor"])
+    var flags=StudioModel.offlineTools
+    private var studioTools=[String:Set<String>]()
+    func rememberTools(_ list:[String],studioID:String) {
+        let fresh=Set(list).intersection(Self.offlineTools)
+        flags=fresh
+        guard studioTools[studioID] != fresh else{return}
+        studioTools[studioID]=fresh
+        do{try journal.save("studioTools",studioTools)} catch{present(error)}
+    }
+    func mayEdit(_ room:Studio?)->Bool {
+        guard let room else{return false}
+        return !room.isRemote || studioTools[room.id]?.contains("editor")==true
+    }
     var connectivity=""
     var status="Bereit für die Vorschau"
     var ready=false
@@ -154,6 +167,7 @@ struct Prompt:Codable,Equatable {
         testMode=ProcessInfo.processInfo.arguments.contains("--studio-test") && ProcessInfo.processInfo.environment["STUDIO_TEST_ROOT"] != nil
         #endif
         try journal.repair()
+        studioTools=try journal.read("studioTools",as:[String:Set<String>].self) ?? [:]
         preset=try journal.read("preset",as:Preset.self) ?? Preset()
         presets=try journal.read("presets",as:[String:Preset].self) ?? [:]
         preset.monitor=false

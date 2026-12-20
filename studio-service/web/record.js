@@ -111,7 +111,11 @@ export class Recorder {
     this.live=null;
     await Promise.all([...this.streams.keys()].map(k=>this.stopLane(k)));
     await this.queue;
-    t.closed=true;t.interrupted||=interrupted;t.stopPending=!!t.interrupted;
+    t.closed=true;
+    // A very fast stop, a revoked device or a failed encoder can produce zero
+    // bytes. Settle the incomplete seat so the other tracks remain usable.
+    t.interrupted||=interrupted||!t.parts.audio?.n||Object.values(t.parts).some(p=>!p.n);
+    t.stopPending=!!t.interrupted;
     await save('takes',t);
     void this.flush();
   }

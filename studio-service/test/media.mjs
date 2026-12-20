@@ -7,13 +7,17 @@ export async function syntheticDevices(page){
       const draw=()=>{ctx.fillStyle=screen?'#30557c':'#168144';ctx.fillRect(0,0,640,360);ctx.fillStyle='#fff';ctx.fillRect(n++%520,60,35,200)};
       draw();setInterval(draw,55);return canvas.captureStream(16);
     }
-    Object.defineProperties(navigator.mediaDevices,{
-      getUserMedia:{value:async()=>{
+    // Keep an explicit JS object for the lifetime of the test. WebKit can
+    // release a native wrapper and therefore drop properties added to it.
+    const devices={synthetic:true};
+    Object.defineProperty(navigator,'mediaDevices',{value:devices});
+    Object.defineProperties(devices,{
+      getUserMedia:{value:async constraints=>{
         const a=new AudioContext(),osc=a.createOscillator(),out=a.createMediaStreamDestination();
         const vol=a.createGain();vol.gain.value=0.07;osc.connect(vol);vol.connect(out);
         osc.frequency.value=location.hash?510:440;
         osc.start();await a.resume();
-        const stream=video(false);stream.addTrack(out.stream.getAudioTracks()[0]);return stream;
+        const stream=constraints?.video===false?new MediaStream():video(false);stream.addTrack(out.stream.getAudioTracks()[0]);return stream;
       }},
       getDisplayMedia:{value:async()=>video(true)}
     });

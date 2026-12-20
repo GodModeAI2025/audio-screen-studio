@@ -1,3 +1,4 @@
+import {showLevel,clearLevel} from './preview.js';
 import {Line} from './line.js';
 import {grid} from './grid.js';
 import {Recorder} from './record.js';
@@ -10,10 +11,14 @@ let repair,releaseRepair;const copies=[];
 const sources=new Map(),urls=[];
 const match=/^#invite=([a-f0-9-]{36})\.([a-zA-Z0-9_-]{43})$/.exec(location.hash);
 const guest=!!match,identity='aufnahmestudio.'+(guest?match[1]:'owner');
-const err=e=>$('error').textContent=e?.message||String(e);
+const err=e=>{
+  const target=$('lobby').hidden?$('error'):$('previewError');
+  target.hidden=false;
+  target.textContent=e?.message||String(e);
+};
 function action(id,fn,event='click'){
   $(id).addEventListener(event,async e=>{
-    e.preventDefault();$('error').textContent='';
+    e.preventDefault();$('error').textContent='';$('previewError').hidden=true;
     try{await fn(e)}catch(error){err(error)}
   });
 }
@@ -33,6 +38,7 @@ function notice(kind,message){
   actions();
 }
 function stopDevices(){
+  clearLevel();
   for(const t of sources.values())t.stop();
   stream=null;share=null;sources.clear();
 }
@@ -53,37 +59,55 @@ action('check',async()=>{
   }
   $('check').disabled=true;
   try{
-    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder||!window.RTCPeerConnection)
+    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder||!window.RTCPeerConnection||!window.indexedDB||!navigator.locks)
       throw Error('Öffne diese Einladung in einem aktuellen Browser über HTTPS oder lokal auf diesem Gerät.');
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:$('camera').checked?{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}:false});
     for(const t of stream.getTracks()){
       sources.set(t.kind,t);
       t.onended=()=>{
         if(rec?.live){void rec.stop(true).catch(err);if(state?.active)void stopSession().catch(err)}
+        if(!$('lobby').hidden){
+          stopDevices();$('self').srcObject=null;$('join').disabled=true;$('camera').disabled=false;
+          $('check').textContent='Vorschau starten';$('selfState').textContent='Vorschau ausgeschaltet';
+          err('Ein Gerät wurde getrennt. Schließe es wieder an oder schalte die Kamera aus und starte die Vorschau erneut.');
+          return;
+        }
         err('Ein Aufnahmegerät wurde getrennt. Prüfe die lokal gespeicherten Abschnitte.');
       };
     }
-    $('self').srcObject=stream;$('camera').disabled=true;
+    $('self').srcObject=stream;$('camera').disabled=true;showLevel(stream);
     $('selfState').textContent=sources.has('video')?'Vorschau · nur bei dir':'Mikrofon bereit';
     $('check').textContent='Vorschau beenden';$('join').disabled=false;
+  }catch(error){
+    if(['NotAllowedError','NotReadableError','NotFoundError','OverconstrainedError'].includes(error.name)){
+      throw Error('Kein Zugriff auf '+($('camera').checked?'Mikrofon oder Kamera. Prüfe die Browserfreigabe und das Gerät. Du kannst es auch ohne Kamera erneut versuchen.':'das Mikrofon. Prüfe die Browserfreigabe und schließe ein Mikrofon an.'));
+    }
+    throw error;
   }finally{$('check').disabled=false}
 });
 function actions(){
   const mine=state?.people?.find(p=>p.id===state.me);
   const host=mine?.role==='host',admitted=!!mine;
   $('production').hidden=!mine||!['host','producer'].includes(mine.role);
+  $('mute').disabled=!sources.has('audio');
   $('production').querySelector('button').disabled=!ready;
   $('record').hidden=!host||!!state?.active;
-  $('record').disabled=!ready||!state?.people?.filter(p=>p.admitted).every(p=>p.consent&&p.online&&p.mediaReady);
+  const seated=state?.people?.filter(p=>p.admitted)||[];
+  $('record').disabled=!ready||!seated.every(p=>p.consent&&p.online&&p.mediaReady);
+  $('limits').hidden=!host||!state.people.some(p=>!p.admitted)||(!state.active&&seated.length<4);
+  $('limits').textContent=state?.active?'Neue Personen können erst nach der Aufnahme teilnehmen.':'Alle vier Plätze sind belegt. Entferne zuerst eine Person, um Platz zu schaffen.';
   $('stop').hidden=!rec?.live&&!state?.active;
   $('stop').textContent=host?'Aufnahme beenden':'Aufnahme für alle beenden';
-  $('share').hidden=!admitted||!state?.flags?.includes('screen')||!navigator.mediaDevices?.getDisplayMedia;
+  $('share').hidden=(!ready&&!share)||!admitted||!state?.flags?.includes('screen')||!navigator.mediaDevices?.getDisplayMedia;
   $('share').textContent=share?'Freigabe beenden':'Bildschirm teilen';
   $('share').disabled=!share&&!!rec?.live?.parts.screen;
   $('share').title=$('share').disabled?'Pro Aufnahme ist eine Bildschirmspur möglich.':'';
   $('ready').hidden=!mine||mine.consent||!!state?.active;
-  $('send').querySelector('button').disabled=!admitted;
+  $('send').querySelector('button').disabled=!ready||!admitted;
   $('leave').disabled=!!rec?.live;
+  $('actionHint').textContent=state?.waiting?'Die Leitung lässt dich ein. Bis dahin bleiben dein Bild und Ton bei dir.':
+    !state?.active&&host&&$('record').disabled?'Der Start wird möglich, sobald alle verbunden sind und zugestimmt haben.':
+    $('share').disabled&&share==null?'Für eine weitere Bildschirmspur ist eine neue Aufnahme nötig.':'';
   $('backup').hidden=!rec?.own?.some(t=>t.closed&&Object.keys(t.parts).length);
 }
 async function snapshot(s){
@@ -95,21 +119,29 @@ async function snapshot(s){
   $('role').textContent=mine?.role==='producer'?'Produktion':mine?.role==='host'?'Leitung':s.waiting?'Warteraum':'Gast';
   if(document.activeElement!==$('label')&&!$('label').dataset.changed)$('label').value=s.branding||'';
   if(s.waiting){actions();return}
-  const fingerprint=JSON.stringify(s.people);
+  const fingerprint=JSON.stringify([s.people,!!s.active]);
   if(previousRoster!==fingerprint){
     previousRoster=fingerprint;
     $('people').replaceChildren(...s.people.map(p=>{
       const li=document.createElement('li');
-      const status=!p.admitted?'wartet':!p.online?'getrennt':!p.mediaReady?'verbindet Medien …':p.consent?'bereit':'noch keine Zustimmung';
+      const status=!p.online?'getrennt':!p.admitted?'wartet':!p.mediaReady?'verbindet Medien …':p.consent?'bereit':'noch keine Zustimmung';
       li.textContent=p.name+(p.role==='producer'?' · Produktion':'')+' · '+status;
-      if(!p.admitted){
-        const button=document.createElement('button');button.textContent='Einlassen';
-        button.setAttribute('aria-label',p.name+' einlassen');
-        button.onclick=()=>line.act('admit',{id:p.id}).catch(err);li.append(button);
+      if(!p.admitted&&seat.role==='host'){
+        for(const [role,title,label] of [['guest','Einlassen',' einlassen'],['producer','Als Produktion',' als Produktion einlassen']]){
+          const button=document.createElement('button');button.textContent=title;
+          button.setAttribute('aria-label',p.name+label);
+          button.disabled=!!s.active||s.people.filter(x=>x.admitted).length>=4||!p.online;
+          if(button.disabled&&p.online)button.setAttribute('aria-describedby','limits');
+          button.onclick=()=>line.act('admit',{id:p.id,role}).catch(err);li.append(button);
+        }
       }
       if(p.role!=='host'&&seat.role==='host'&&!s.active){
         const button=document.createElement('button');button.textContent='Entfernen';button.setAttribute('aria-label',p.name+' entfernen');
-        button.onclick=()=>line.act('remove',{id:p.id}).catch(err);li.append(button);
+        button.onclick=()=>{
+          if(p.pendingMedia&&!confirm('Für '+p.name+' laufen noch Übertragungen. Nach dem Entfernen können keine weiteren Abschnitte ankommen. Die bereits empfangenen Teile bleiben als Teilaufnahme erhalten. Trotzdem entfernen?'))return;
+          line.act('remove',{id:p.id,finishPartial:!!p.pendingMedia}).catch(err);
+        };
+        li.append(button);
       }
       return li;
     }));
@@ -185,6 +217,7 @@ action('mute',()=>{
   t.enabled=!t.enabled;
   $('mute').textContent=t.enabled?'Stummschalten':'Mikrofon einschalten';
   $('mute').setAttribute('aria-pressed',String(!t.enabled));
+  $('selfState').textContent=$('name').value.trim()+' · '+(t.enabled?'Du':'Stumm');
 });
 async function endShare(){
   if(!share)return;

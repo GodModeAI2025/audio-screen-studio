@@ -21,7 +21,12 @@
       <p id="recovered" role="status"></p>
       <div id="rescued"></div>
     </section>
-    <div id="preview"><video id="self" autoplay playsinline muted></video><span id="selfState">Vorschau ausgeschaltet</span></div>
+    <div id="preview">
+       <canvas id="ribbon" width="1280" height="720" aria-hidden="true"></canvas>
+       <video id="self" autoplay playsinline muted aria-label="Dein Kamerabild"></video>
+       <span id="selfState">Vorschau ausgeschaltet</span>
+       <label hidden id="level">Mikrofon <meter id="meter" min="-60" max="0" value="-60">Kein Pegel</meter></label>
+    </div>
   </div>
   <form id="enter">
     <fieldset id="owner">
@@ -29,10 +34,10 @@
       <label>Zugangsschlüssel<input type="password" id="secret" autocomplete="off"></label>
     </fieldset>
     <label>Dein Name<input id="name" required maxlength="48" autocomplete="given-name"></label>
-    <label class="inline"><input id="camera" type="checkbox" checked>Kamera mit Ton</label>
+    <label class="inline"><input id="camera" type="checkbox" checked>Kamera zusätzlich zum Mikrofon</label>
     <button id="check" type="button">Vorschau starten</button>
     <label class="inline"><input type="checkbox" id="consent" required>Ich stimme der Aufnahme und Übertragung meiner Spuren an den Studiobetrieb und die Leitung zu.</label>
-    <p id="privacy"></p>
+    <p id="privacy"></p><p id="previewError" role="alert" hidden></p>
     <button class="primary" id="join" disabled>Studio betreten</button>
   </form>
 </section>
@@ -52,10 +57,11 @@
       <button id="leave">Verlassen</button>
     </div>
     <p id="clock" role="status"></p><p id="saved" role="status"></p>
+    <p id="actionHint"></p>
     <button id="backup" hidden>Lokale Kopien anzeigen</button><div id="downloads"></div>
   </div>
   <aside>
-    <h2>Im Studio</h2><ul id="people"></ul>
+    <h2>Im Studio</h2><p hidden id="limits" role="status"></p><ul id="people"></ul>
     <form id="production" hidden>
       <label>Studiomarke<input id="label" maxlength="36" placeholder="Für alle sichtbar"></label>
       <button>Übernehmen</button>

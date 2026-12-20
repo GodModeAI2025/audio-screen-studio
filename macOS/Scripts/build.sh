@@ -35,7 +35,12 @@ drive="$app/Contents/PlugIns/StudioDrive.appex/Contents/MacOS/StudioDrive"
 codesign --verify --deep --strict "$app"
 for target in "$main" "$cli" "$drive"; do
   test -x "$target"
-  if [[ "$config" == Release ]]; then lipo -verify_arch arm64 x86_64 "$target"; fi
+  if [[ "$config" == Release ]]; then
+    arches=" $(lipo -archs "$target") "
+    [[ "$arches" == *" arm64 "* && "$arches" == *" x86_64 "* ]] || {
+      echo "Die Universal-Architekturen für $target fehlen." >&2; exit 1
+    }
+  fi
 done
 cmp "$repo/studio-service/dist/Bridge/call.js" "$app/Contents/Resources/Bridge/call.js"
 test -s "$app/Contents/Resources/Bridge/Lizenzen.txt"

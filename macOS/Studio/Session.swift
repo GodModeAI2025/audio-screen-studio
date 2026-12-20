@@ -48,7 +48,7 @@ extension StudioModel {
         if let previous=try journal.read("planner."+studio.id,as:Prompt.self){prompt=previous}
         scriptKey="planner."+studio.id
         currentStudio=studio
-        flags=studio.isRemote ? []:["screen","planner","assistant","editor"]
+        flags=studio.isRemote ? []:Self.offlineTools
         area = .stage
         ready = !studio.isRemote
         status=studio.isRemote ? "Verbinden …":"Lokales Studio"
@@ -62,6 +62,7 @@ extension StudioModel {
             remote=bridge
             bridge.onStatus={[weak self,weak bridge] kind,text in
                 guard let self,let bridge,remote===bridge else{return}
+                if kind=="command"{lastFailure=text;return}
                 connectivity=text
                 ready=kind=="ready"
                 if ready{try? journal.resumeNow(studio.id)}
@@ -116,7 +117,7 @@ extension StudioModel {
         guard let studio=currentStudio,s.me==studio.member else{return}
         let previous=liveState
         liveState=s
-        if let effective=s.flags{flags=Set(effective)}
+        if let effective=s.flags{rememberTools(effective,studioID:studio.id)}
         if s.waiting{return}
         if s.active==nil,previous?.active != nil{
             accepted=false
@@ -214,6 +215,7 @@ extension StudioModel {
         if recordingScreen {await stopSharing()}
         remote?.destroy();remote=nil
         currentStudio=nil;liveState=nil;accepted=false
+        flags=Self.offlineTools
         recordingScreen=false;ready=false;invitation="";promptActive=false;scrolling=false
         preview=false;monitor=Monitor();allowControl=false;muted=false
         await engine.close()

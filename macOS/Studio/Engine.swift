@@ -220,6 +220,7 @@ final class StudioEngine:@unchecked Sendable {
             do{try lane.finish(stamp)}catch{reasons.append(error.localizedDescription)}
         }
         let parts=try store.parts(id)
+        if !parts.contains(where:{$0.track == .audio}) {reasons.append("Vor dem Stopp wurde kein Tonabschnitt gesichert.")}
         if expectVideo && !parts.contains(where:{$0.track == .video}) {reasons.append("Kamera hat kein Bild geliefert.")}
         try store.close(id,note:reasons.joined(separator:" "))
         return id

@@ -9,13 +9,13 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-const require=createRequire(import.meta.url),{chromium}=require('playwright');
+const require=createRequire(import.meta.url),{chromium,webkit}=require('playwright');
 const cfg={dir:mkdtempSync(join(tmpdir(),'studio-live-')),hostKey:secret(),flags:['screen','editor','planner']};
 const errors=[];
 const time=Number(process.argv[2]||0);
 let service=await serve(cfg);
 cfg.port=Number(new URL(service.url).port);
-const b=await chromium.launch({executablePath:process.env.CHROME,args:['--autoplay-policy=no-user-gesture-required']});
+const b=process.argv.includes('--webkit')?await webkit.launch():await chromium.launch({executablePath:process.env.CHROME,args:['--autoplay-policy=no-user-gesture-required']});
 const open=async(url,name,width)=>{
   const page=await b.newPage({viewport:{width,height:910}});
   page.setDefaultTimeout(10500);
@@ -23,6 +23,7 @@ const open=async(url,name,width)=>{
   page.on('console',m=>{if(m.type()==='error')console.log(m.text().split('#')[0].slice(0,125))});
   await syntheticDevices(page);
   await page.goto(url);
+  assert.equal(await page.evaluate(()=>navigator.mediaDevices?.synthetic),true);
   if(!url.includes('#'))await page.fill('#secret',cfg.hostKey);
   await page.fill('#name',name);
   await page.click('#check');await page.check('#consent');await page.click('#join');
@@ -43,6 +44,7 @@ try{
   g=await open(invite,'Juri',390);
   await h.getByRole('button',{name:'Juri einlassen'}).click();
   async function check(p){
+    if(await p.isVisible('#listen'))await p.click('#listen');
     await p.waitForFunction(()=>[...document.querySelectorAll('#grid audio,#grid video')].filter(e=>e.currentTime>0.2&&(e.tagName==='AUDIO'||e.videoWidth>0)).length>=2);
     console.log(await step(p));
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
