@@ -56,3 +56,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 ## Wiedergabe ab der gewählten Zeile deutlich beschriften
 
 Bei gleicher angezeigter Sekunde unterscheidet der zugängliche Name die Transkriptzeile. Die Löschaktion bezieht sich auf die ausgewählte Aufnahme. Getestet mit synthetischem Ton, zwei Sprungzielen und Löschabbruch.
+
+## Lokale Aufnahmeänderungen ohne zweite Medienkopie anzeigen
+
+Ein synthetischer Audiostream erzeugt eine echte Testaufnahme. Der Test ändert den Titel und kontrolliert die Bibliothek sowie den Markdown-Export im zweiten Fenster. Für den Abgleich wird nur eine Änderungskennung benötigt. Beide Browser öffnen die App direkt als Datei und an einem vollständig lokal abgefangenen gemeinsamen HTTPS-Ursprung.

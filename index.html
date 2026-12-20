@@ -586,6 +586,36 @@
       else rec.chapters.sort((a,b)=>a.time-b.time)
     }
     let editing=false,again=false,refreshId=0;
+    // Manche Browser teilen bei file: den lokalen Speicher ohne Kanalzustellung.
+    // Es wird nur eine Änderungskennung abgelegt, keine zweite Kopie des Bestands.
+    const fileKey="audio-screen-studio:change:"+location.pathname;
+    const fileTab=Math.random().toString(36).slice(2);
+    let readActive=false,lastRead="";
+    function announceFile(){
+      if(location.protocol!=="file:"||(false))return;
+      try{localStorage.setItem(fileKey+":"+(""),fileTab+":"+Date.now()+":"+Math.random())}catch{}
+    }
+    async function readFileChanges(){
+      if(location.protocol!=="file:"||readActive||(false))return;
+      const key=fileKey+":"+("");
+      let marker;
+      try{marker=localStorage.getItem(key)}catch{return}
+      if(!marker||marker===lastRead||marker.startsWith(fileTab+":"))return;
+      readActive=true;
+      try{
+        const applied=await (async()=>{
+          if(editing||state.recording)return false;
+          await refresh();
+        })();
+        if(applied!==false)lastRead=marker
+      }catch{lastRead=marker;showToast("Lokale Aufnahme konnte nicht geladen werden.")}finally{readActive=false}
+    }
+    function watchFile(){
+      if(location.protocol!=="file:"||(false))return;
+      window.addEventListener("focus",readFileChanges);
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)readFileChanges()});
+      setInterval(()=>{if(!document.hidden)readFileChanges()},800)
+    }
     async function refresh(){
       const task=++refreshId;
       const records=await dbAll();
@@ -619,7 +649,7 @@
           };
           tx.oncomplete=ok;tx.onabort=tx.onerror=()=>fail(tx.error)
         });
-        db.close();bc?.postMessage({type:"refresh"});await refresh();
+        db.close();announceFile();bc?.postMessage({type:"refresh"});await refresh();
         showToast("Änderung gespeichert");return true
       }catch{showToast("Änderung nicht gespeichert. Aufnahme und freien Speicher prüfen.");return false}
     }
@@ -861,6 +891,7 @@
       const stored=await dbPut(rec);
       state.recordings.unshift(rec);
       state.selectedId = rec.id;
+      if(stored)announceFile();
       if (bc) bc.postMessage({ type: "refresh" });
       renderLibrary();
       renderWorkspace();
@@ -1069,7 +1100,7 @@
       state.selectedId = state.recordings[0] ? state.recordings[0].id : null;
       renderLibrary();
       renderWorkspace();
-      bc?.postMessage({type:"refresh"});showToast("Aufnahme gelöscht");
+      announceFile();bc?.postMessage({type:"refresh"});showToast("Aufnahme gelöscht");
     };
 
     function cues(rec){
@@ -1111,7 +1142,7 @@
       state.selectedId = state.recordings[0].id;
       renderLibrary();
       renderWorkspace();
-      drawVisualizer();
+      drawVisualizer();watchFile();
     }
     init();
   })();
