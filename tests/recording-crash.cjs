@@ -30,7 +30,8 @@ function fake(){
     window.captureSources={node,dest,audio};
     return out;
   };
-  const media=Object.create(navigator.mediaDevices);
+  // The studio subscribes to device changes. A prototype copy is not an EventTarget.
+  const media=new EventTarget();
   Object.defineProperties(media,{getUserMedia:{value:()=>capture(false)},getDisplayMedia:{value:()=>capture(true)}});
   Object.defineProperty(navigator,'mediaDevices',{value:media,configurable:true});
   window.captureStub=media;

@@ -1,0 +1,36 @@
+<section class="card p-stack" id="podScene" aria-labelledby="podStudioLabel" hidden>
+  <div class="p-between">
+    <h3 id="podStudioLabel">Studio</h3>
+    <div class="p-tools">
+      <label class="sr-only" for="podLayout">Studioansicht</label>
+      <select id="podLayout" aria-label="Studioansicht"><option value="grid">Mosaik</option><option value="focus">Großes Bild</option><option value="voice">Nur Pegel</option></select>
+      <button id="podShowPrompter" aria-expanded="false" aria-controls="podTele">Sprechtext</button>
+      <button id="podShowChat" aria-expanded="false" aria-controls="podChat">Chat</button>
+    </div>
+  </div>
+  <div class="vs-stage" id="podStage" hidden aria-label="Eingeschaltete Kameras und Bildschirme"></div>
+  <div class="p-tools">
+    <button id="podCamSwitch">Kamera einschalten</button><button id="podScreen">Bildschirm teilen</button>
+    <button id="podDeviceOpen" aria-expanded="false" aria-controls="podDevicesLive">Geräte wechseln</button>
+  </div>
+  <p id="podSceneHint" class="p-sub" role="status"></p>
+  <div id="podDevicesLive" class="p-fields" hidden>
+    <label>Mikrofon<select id="podMicLive"></select></label>
+    <label>Kamera<select id="podCamLive"></select></label>
+  </div>
+  <section id="podTele" class="p-stack" aria-labelledby="podTeleTitle" hidden>
+    <div class="p-between"><h4 id="podTeleTitle">Privater Sprechtext</h4>
+      <div class="p-tools"><button id="podRoll">Laufen lassen</button><button id="podTop">Zum Anfang</button><button id="podFloat" aria-pressed="false">Überlagern</button><button id="podHideTele">Schließen</button></div>
+    </div>
+    <textarea id="podScript" aria-label="Mein Sprechtext" placeholder="Füge hier dein Skript ein …" rows="5"></textarea>
+    <div class="p-fields"><label>Tempo<input id="podSpeed" type="range" min="5" max="90" value="28"></label><label>Schriftgröße<input id="podSize" type="range" min="16" max="60" value="27"></label></div>
+    <p class="p-sub">Nur auf diesem Gerät und außerhalb deiner Kameraspur. Teile ein anderes Fenster, damit dein Skript privat bleibt.</p>
+  </section>
+  <section id="podChat" class="p-stack" aria-labelledby="podChatTitle" hidden>
+    <div class="p-between"><h4 id="podChatTitle">Raumchat</h4><button id="podChatSave" disabled>Chat sichern</button></div>
+    <ol id="podMessages" role="log" aria-live="polite"></ol>
+    <form class="p-tools" id="podChatForm"><label class="p-wide">Nachricht an alle<input id="podChatText" required maxlength="1000" autocomplete="off"></label><button class="btn-primary">Senden</button></form>
+    <p class="p-sub">Die letzten 250 Nachrichten bleiben bis zum Verlassen im Fenster.</p>
+  </section>
+</section>
+<div id="podTransfer" class="p-sub" role="status" hidden></div>

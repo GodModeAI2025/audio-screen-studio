@@ -8,6 +8,8 @@ const pw = require('playwright')
 const url = pathToFileURL(path.resolve(__dirname, '../index.html')).href
 
 function installDoubles() {
+  // Model a complete browser with the local speech service, including on Headless Shell.
+  if (!window.chrome && /HeadlessChrome\//.test(navigator.userAgent)) window.chrome = {}
   const qa = window.qa = {
     pack: 'downloadable', checks: [], installs: [], tracks: [], speakers: [], devices: [],
     displayAudio: true, endMode: 'final', last: 'Mein letzter Satz', installOK: true

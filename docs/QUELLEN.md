@@ -51,3 +51,10 @@ Die folgenden Werkzeuge werden separat installiert. Ihre Lizenzen beziehen sich 
 - [pngjs](https://github.com/pngjs/pngjs) · MIT
 
 Zum Prüfen der lokalen Ansicht siehe [Browser- und Funktionstests](TESTS.md).
+
+## Browserstudio und Schnitt
+
+- [Transport aus der eigenen Projektreihe](https://github.com/GodModeAI2025/mosaikbucht/tree/1af3e040277187173f60c7da43ed26090f3ff06b) mit Anpassungen für Aufnahmen. Eigener Anwendungscode unter MIT. [Lizenztexte](TRANSPORT.txt) für @daviroo/iroh-web 0.1.2 und qrcode-generator 2.0.4 sowie [Hinweise aller eingebundenen Komponenten](RELAY-NOTICES.txt). Die Browserdatei enthält diese Texte vollständig.
+- [iroh](https://docs.iroh.computer/add-a-relay) mit optionalem eigenem Dienst oder öffentlichem Testdienst. Die eingebettete Browseranbindung verwendet die MIT-Option des Projekts [iroh-web](https://github.com/daviroo/iroh-web/tree/718afeaff2f108cd4cd65779bbb99257afb572ad).
+- Die Beschreibungen der [Audio-Werkzeuge](https://www.wooji-juice.com/products/ferrite/in-depth) waren eine funktionale Orientierung. Schnitt, Klangerzeugung, Oberfläche und Datenformat sind eigene Implementierungen. Keine fremden Programmteile, Vorlagen oder Bilder aus der Referenz.
+- Gestaltung nach [Apple Design](https://github.com/dickwu/apple-design-skill) und [Fluid Interfaces](https://github.com/emilkowalski/skills/tree/main/skills/apple-design) als Orientierung. Systemschrift und eigene Vektorgrafik.

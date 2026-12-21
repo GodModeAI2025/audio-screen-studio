@@ -171,3 +171,34 @@ Die beiden folgenden Läufe öffnen die Offline-Ansicht mit Touch beziehungsweis
 node tests/licenses.cjs chromium
 node tests/licenses.cjs webkit
 ```
+
+## Browserstudio, Wiederbeitritt und Mehrspurschnitt
+
+Die portable HTML-Datei entsteht aus den Dateien in `src/`, `vendor/` und den Lizenztexten. Mit `node tools/build.mjs` neu bauen und mit `node tools/build.mjs --check` vergleichen. Für die folgenden Prüfungen zusätzlich zu den bisherigen Voraussetzungen FFmpeg samt ffprobe und Python 3 verwenden. `PODCAST_OUTPUT` legt das Zielverzeichnis pro Lauf fest. Sämtliche Gerätequellen liefern synthetische Signale. Die normalen Aufrufe vermitteln die Nachrichten nur im lokalen Testprozess.
+
+```sh
+node tests/studio.cjs
+OFFLINE_SECONDS=60 node tests/studio.cjs --mixed
+OFFLINE_SECONDS=60 node tests/studio.cjs --webkit-host
+node tests/vierer.cjs --mixed
+node tests/wege.cjs
+node tests/nachliefern.cjs --mixed
+node tests/schnitt.cjs --axe
+node tests/schnitt.cjs --mobile --file --axe
+node tests/schnitt.cjs --webkit --mobile
+node tests/schnitt-ablage.cjs
+node tests/schnitt-ablage.cjs --webkit --file
+```
+
+- **Bild und Ton**. Die beiden Kontrolltöne werden am jeweiligen Audioausgang gesucht. Der Test liest Kameras und Bildschirm zurück, prüft die tatsächlichen Pixel, den Wechsel des Mikrofons, den lokalen Teleprompter, die Textausgabe, Videopaket-Prüfsummen und die heruntergeladene ZIP-Datei. Der Vierertest ordnet vier Kameras und einen Bildschirm auf allen Geräten zu, schaltet eine Kamera vorübergehend aus und prüft jede der vier exportierten Einzelstimmen.
+- **Verlust der Verbindung**. Beim Ausfall trennt der Test die Daten- und Medienverbindungen und hält die neue Signalisierung zurück. Der Browser schreibt weiter. Beim Wiederbeitritt werden die Tondateien auf getrennte Stimmen und stumme 20-ms-Fenster geprüft. FFprobe liest die einzelnen Videoframes und Zeitstempel. Ein physischer Geräte- oder WLAN-Wechsel kann anders verlaufen.
+- **Wiederherstellung**. Der Test erzwingt einen Absturz des Chromium-Renderers. Die Nachlieferung setzt eine Zustimmung beider Seiten voraus. Der Vergleich prüft den Inhalt der neu eingegangenen Daten und dass keine erneute Mikrofon- oder Kamerafreigabe ausgelöst wird.
+- **Schnitt**. Die Prüfung umfasst echte Dateiimporte, Kanaltrennung, Pausenerkennung, gemeinsame Schnitte, Kurven, Presets, Ablehnung einer beschädigten Projektdatei und denselben WAV-Mix nach erneutem Einlesen. Der Test mit zwei Tabs lässt unabhängige Fassungen entstehen, sichert die zweite als Kopie, unterbricht einen Tab und vergleicht auch die ursprüngliche Aufnahme bytegenau. WebKit schließt den Tab ohne Entladeaktion.
+
+Eine separate Online-Probe mit `--live` kontaktiert die öffentliche Vermittlung. Die Schalter `--relay` und `--fallback` verwenden zusätzlich den n0-Testdienst. Ausschließlich erzeugte Testsignale verwenden. `PODCAST_URL` erlaubt den Vergleich der ausgelieferten HTML-Datei vor dem Test.
+
+```sh
+node tests/studio.cjs --live --mixed
+node tests/wege.cjs --live --relay
+node tests/wege.cjs --live --fallback
+```

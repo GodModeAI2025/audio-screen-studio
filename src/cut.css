@@ -1,0 +1,98 @@
+/* The editing workspace uses the full height so transport controls stay within reach. */
+#cutDialog {width:min(97vw,90rem);max-width:100%;height:min(96dvh,75rem);max-height:100dvh;padding:0;overflow:hidden;border:1px solid var(--edge);background:var(--bg);color:var(--ink);border-radius:1.55rem;font-size:1rem;--rule:color-mix(in srgb,var(--ink) 32%,var(--surface))}
+#cutDialog[open]{display:flex;flex-direction:column}
+#cutDialog *{min-width:0}
+#cutDialog [hidden]{display:none!important}
+#cutDialog ::selection{background:var(--brand);color:white}
+#cutPage{padding:clamp(.65rem,2vw,1.5rem);overflow:auto;overscroll-behavior:contain}
+#cutPage.drag{outline:3px dashed var(--brand);outline-offset:-6px}
+.cut-head,.cut-row,.cut-line{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
+.cut-head,.cut-line{justify-content:space-between}
+.cut-head{padding:.9rem 1.45rem;border-bottom:1px solid var(--edge);background:var(--surface);z-index:2;max-height:38dvh;overflow:auto;flex-shrink:0}
+.cut-head h2,#cutDialog h3 {margin:0;letter-spacing:-.03em;line-height:1.18}
+.cut-head h2 {font-size:clamp(1.25rem,3vw,1.75rem)}
+#cutDialog h3{font-size:1.1rem}
+#cutDialog p{margin:0}
+#cutStatus,.cut-note {font-size:.875rem;line-height:1.5;color:var(--sub);overflow-wrap:anywhere}
+#cutStatus{max-width:min(40rem,65vw);font-variant-numeric:tabular-nums}
+#cutStatus.warn{color:var(--error)}
+#cutDesk,#cutHome,#cutParameters,#cutShelf,#cutMarks{display:grid;gap:1rem}
+#cutDesk,#cutHome{grid-template-columns:minmax(0,1fr)}
+#cutHome {max-width:64rem;margin:auto}
+#cutDialog button,#cutDialog select,#cutDialog input{min-height:44px;max-width:100%;border-radius:.7rem;overflow-wrap:anywhere}
+#cutDialog button{justify-content:center;line-height:1.22;white-space:normal;font-size:.885rem;padding:.54rem .85rem;min-width:44px}
+#cutDialog button:disabled{color:var(--sub);cursor:not-allowed;background:var(--bg);opacity:1}
+#cutDialog button[aria-pressed=true]{background:var(--pale);color:var(--deep);border-color:var(--brand)}
+#cutDialog :is(button,input,summary,select,[tabindex]):focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+#cutDialog input:not([type=checkbox],[type=range]),#cutDialog select {padding:.52rem .6rem;color:var(--ink);background:var(--surface);border:1px solid var(--rule);font-size:1rem;width:100%}
+#cutDialog label{display:grid;gap:.15rem;font-size:.81rem;font-weight:570;align-items:center;overflow-wrap:anywhere}
+#cutDialog .cut-flag{display:flex;align-items:center;min-height:44px;gap:.4rem;font-size:.9rem;cursor:pointer}
+#cutDialog input:is([type=checkbox],[type=range]){accent-color:var(--brand);margin:0;padding:0;min-height:0}
+#cutDialog input[type=checkbox]{height:1.25rem;width:1.25rem}
+#cutDialog input[type=range]{width:100%;min-height:44px}
+#cutDialog input[type=number]{max-width:7rem;font-variant-numeric:tabular-nums}
+#cutDialog select{appearance:none;padding-right:2.1rem;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-repeat:no-repeat;background-size:.38rem .38rem;background-position:right 1.05rem center,right .7rem center}
+#cutDialog #cutRate{width:auto}
+@media (forced-colors:active){#cutDialog select{appearance:auto;background-image:none;padding-right:.6rem}}
+#cutDialog .cut-row:has(label:not(.cut-flag)){align-items:flex-end}
+.cut-grow{flex:1 1 11rem}
+.cut-meta{justify-content:space-between}
+.cut-panel,.cut-deck,.cut-saved {background:var(--surface);border-radius:1.05rem;border:1px solid var(--edge);padding:clamp(.75rem,1.6vw,1.2rem)}
+.cut-line{padding-block:.65rem;overflow-wrap:anywhere}
+.cut-line+.cut-line {border-top:1px solid var(--edge)}
+.cut-panel>.cut-row,.cut-line,.cut-deck>.cut-row {margin-top:.7rem}
+.cut-panel summary{cursor:pointer;min-height:44px;font-weight:650;font-size:1.02rem;line-height:1.3;padding-block:.5rem}
+#cutDialog .cut-intro{padding:clamp(1.2rem,4vw,2.4rem);display:flex;gap:1.2rem;align-items:center;flex-direction:row-reverse;background:radial-gradient(ellipse at 92% 10%,#463c76,transparent 58%),#211b3c;color:white;border-radius:1.25rem}
+#cutDialog .cut-intro h3{font-size:clamp(1.65rem,3vw,2.35rem);letter-spacing:-.036em}
+#cutDialog .cut-intro p{color:#e2dff4;max-width:43rem;margin-block:.7rem 1.45rem;line-height:1.56}
+#cutDialog .cut-intro svg{width:34%;flex:none}
+#cutDialog .cut-intro button{background:white;border-color:white;color:#39216b}
+#cutDialog .cut-intro button:focus-visible{outline-color:white}
+#cutDialog .cut-intro button+button{color:white;background:#312956;border:1px solid #ac9ce1}
+#cutDialog .cut-controls {margin:0;justify-content:space-between}
+#cutPosition {font:600 clamp(1.1rem,2.4vw,1.6rem)/1.3 var(--mono);letter-spacing:-.04em}
+#cutScroll{background:#161528;color:#efeffb;border-radius:.9rem;overflow:auto;max-height:65dvh;position:relative;margin-block:.75rem;scrollbar-color:#9187b8 #1c1a2e}
+#cutCanvas{position:relative;padding-bottom:4px;padding-top:1px}
+#cutRuler{height:2.4rem;position:sticky;top:0;z-index:3;overflow:hidden;font:500 .78rem/1.3 var(--mono);color:#dad7f0;background:#1f1d34;cursor:crosshair}
+#cutRuler span {position:absolute;bottom:.4rem;padding-inline:.35rem;border-left:1px solid #8277a9;white-space:nowrap;pointer-events:none}
+#cutRuler .cm-pin{border-color:#ffd370;color:#ffe9b6;font-size:.72rem;bottom:auto;top:.1rem}
+.cm-track{height:6.25rem;background:#232039;position:relative;border-bottom:3px solid #161528}
+.cm-track[data-current=true]{background:#302d49}
+.cm-track>strong{position:sticky;left:.7rem;top:.3rem;display:inline-block;font-size:.75rem;font-weight:580;line-height:1.5;pointer-events:none;max-width:min(85vw,25rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cutDialog .cm-wave {position:absolute;top:1.48rem;bottom:.32rem;border:0;border-radius:.45rem;background:var(--wave);color:#161528;display:block;padding:0;overflow:hidden;margin:0;text-align:left;min-width:1px;touch-action:pan-y}
+#cutDialog .cm-wave span{display:block;position:sticky;left:0;top:0;width:max-content;height:1.4rem;font:.8rem/1.35rem var(--font);font-weight:620;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-inline:.5rem;user-select:none;cursor:grab}
+#cutDialog .cm-wave canvas{position:absolute;bottom:2px;left:0;width:100%;height:calc(100% - 1.5rem);cursor:crosshair}
+#cutDialog .cm-wave[aria-pressed=true],#cutDialog .cm-wave:focus-visible{background:var(--wave);color:#0e1020;outline:2px solid #fff;outline-offset:-2px;z-index:1}
+#cutSelection,#cutHead{position:absolute;top:2.4rem;bottom:0;z-index:2;pointer-events:none}
+#cutSelection{background:#fff4ab2d;border-inline:1px dashed #ffe98d}
+#cutHead{width:2px;background:#ffe38a;box-shadow:0 0 0 1px #20132477;transform:translateX(-1px)}
+#cutHead:before{content:"";position:absolute;top:0;left:-4px;border:5px solid transparent;border-top:8px solid #ffe38a}
+#cutDialog .cut-edits{border-top:1px solid var(--edge);padding-top:.75rem}
+.cut-meter{font-size:.85rem;font-variant-numeric:tabular-nums}
+.cut-mix,.cut-eq {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.75rem 1.25rem;margin-block:.7rem}
+#cutDialog .cut-mix label{display:flex;flex-wrap:wrap;justify-content:space-between}
+#cutDialog .cut-mix output {font:500 .85rem var(--mono);margin-left:auto}
+#cutDialog .cut-eq{grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))}
+#cutThumb,#cutMarks img{width:58px;height:58px;border-radius:.7rem;object-fit:cover}
+#cutDelivery{background:var(--pale)}
+#cutPage details>p{padding-block:.4rem}
+#cutMarks:not(:empty){margin-top:.85rem}
+#cutDialog :is(.cut-row,.cut-line)>*{max-width:100%}
+@media(max-width:720px){
+ #cutDialog{width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+ .cut-head{padding:max(.6rem,env(safe-area-inset-top)) .8rem .65rem}
+ #cutStatus{max-width:100%}
+ #cutDialog .cut-intro {display:block}
+ #cutDialog .cut-intro svg{width:9rem}
+ #cutDialog .cut-row{gap:.42rem}
+ #cutDialog .cut-row>button{flex:auto}
+ #cutDialog .cut-row>label:not(.cut-flag){flex:1 1 7rem}
+ #cutDialog .cut-row>label.cut-grow{flex-basis:100%}
+ #cutDialog .cut-row :is(input[type=number]){max-width:100%}
+ #cutDialog .cm-wave span{height:2.8rem;line-height:2.8rem}
+ #cutDialog .cm-wave canvas{height:calc(100% - 2.8rem)}
+ .cm-track {height:7.8rem}
+ #cutPage{padding-bottom:max(.8rem,env(safe-area-inset-bottom))}
+ .topbar .p-switch button{min-width:0;padding-inline:.4rem;text-align:center;justify-content:center}
+}
+@media(prefers-reduced-motion:no-preference){#cutDialog[open]{animation:appearStudio .27s ease-out}}
