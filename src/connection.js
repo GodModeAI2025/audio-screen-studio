@@ -1,7 +1,7 @@
 // Route selection is explicit. Never contact an optional relay from the landing page.
 const paths=roomTransport("aufnahmestudio","AS");
 const fallbackHost="https://euc1-1.relay.n0.iroh.link/";
-let reachJob=null;
+let reachJob=null, probeGeneration=0;
 const relayPart=code=>(code||"").split("-")[4]||"";
 const shortCode=code=>code.split("-").slice(0,4).join("-");
 const wantRelay=()=>guestRole ? !!relayPart(parseCode($("podCode").value)) : $("podRoute").value==="relay";
@@ -16,6 +16,7 @@ function showRoute(){
     "Direkt · Zur Verbindungssuche nutzt ihr PeerJS und Google STUN. Bei „Raum prüfen“ erhält nur die Vermittlung Netzwerkdaten. Mit einem eigenen TURN-Server könnt ihr schwierige Netze überbrücken.");
 }
 function resetProbe(){
+  probeGeneration++;
   if(reachJob)reachJob.cancel();
   put("podProbeResult","");$("podConsent").checked=false;
   showRoute();checkLobby();
@@ -55,21 +56,22 @@ async function probeDescription(remote){
     return await pc.createAnswer();
   }finally{pc.close()}
 }
-async function checkReach(code,request=false){
+async function checkReach(code,request=false,query=null){
   if(reachJob)reachJob.cancel();
   const id="guest-"+uid(), token=uid(), challenge=uid();
-  const addr=relayPart(code);
+  const addr=relayPart(code), generation=probeGeneration;
   const url=addr?getRelayURL():"";
   const {hostId,secret}=await identity(shortCode(code));
+  if(query ? room?.relayQuery!==query : room||connecting||!guestRole||generation!==probeGeneration||code!==parseCode($("podCode").value))return {message:""};
   return new Promise(resolve=>{
     let ws,wire,done=false,opened=false;
-    const finish=(message,relay="")=>{
+    const finish=(message,relay="",open)=>{
       if(done)return;
       done=true;clearTimeout(timer);ws?.close();wire?.end();
       if(reachJob===job)reachJob=null;
-      resolve({message,relay});
+      resolve({message,relay,open});
     };
-    const job=reachJob={cancel:()=>finish("")};
+    const job=reachJob={query,cancel:()=>finish("")};
     const timer=setTimeout(()=>finish(addr?"Das Relay erreicht den Raum nicht. Prüft den ganzen Link und die Relay-Adresse.":opened?"Die Vermittlung ist erreichbar. Der Host hat noch nicht bestätigt. Bitte ihn, das Studio im Vordergrund zu öffnen und den Link erneut zu teilen.":"Die Vermittlung antwortet nicht. Prüfe Internet und Netzfilter oder bitte um einen Relay-Link."),addr?18000:8500);
     if(addr){
       wire=new paths.Wire({key:shortCode(code),host:false,relay:true,relayId:addr,url,manualRetry:true},{
@@ -97,8 +99,8 @@ async function checkReach(code,request=false){
             const addr=/^[0-9a-f]{64}$/.test(p.relay)?p.relay:"";
             if(await crypto.subtle.verify("HMAC",secret,unbase(p.mac),proofData(challenge,String(p.open)+addr))){
               finish(!p.open?"Der Host ist erreichbar, nimmt aber gerade keine weiteren Gäste an.":request?
-                (addr?"Der Host bietet einen zweiten Verbindungsweg an.":"Der Host hat deine Relay-Anfrage erhalten. Sobald er das Relay öffnet, kannst du es hier erneut versuchen."):
-                "Der Host hat den Raum bestätigt. Ob dein Netz Ton und Bild durchlässt, zeigt der Beitritt.",p.open?addr:"");
+                (addr?"Der Host bietet einen zweiten Verbindungsweg an.":"Der Host hat deine Relay-Anfrage erhalten. Wir prüfen bis zu einer Minute lang, ob das Relay bereit ist. Du kannst auch direkt erneut verbinden."):
+                "Der Host hat den Raum bestätigt. Ob dein Netz Ton und Bild durchlässt, zeigt der Beitritt.",p.open?addr:"",!!p.open);
             }
           }
         }catch{}
@@ -138,28 +140,70 @@ $("podGuestNew").onclick=action(async()=>{
 $("podRelayOffer").onclick=action(async()=>{
   const r=room;
   if(!r?.host||r.relayWire||r.phase!=="lobby")return;
-  if(!await askBefore("Zusätzliches Relay öffnen?","Bestehende Gäste bleiben verbunden. Der neue Einladungslink führt durch den öffentlichen Testdienst von n0 in Europa. Dieser verarbeitet Netzwerkdaten und leitet verschlüsselte Daten weiter. Für ein eigenes Relay öffne einen neuen Relay-Raum.","Relay öffnen"))return;
+  if(!await askBefore("Zusätzliches Relay öffnen?","Bestehende Gäste bleiben verbunden. Der neue Einladungslink führt durch den öffentlichen Testdienst von n0 in Europa. Dieser verarbeitet Netzwerkdaten und leitet verschlüsselte Daten weiter. Für ein eigenes Relay öffne einen neuen Relay-Raum.","Relay öffnen",false))return;
   if(room!==r||r.phase!=="lobby")return;
   r.relayURL=fallbackHost;openRelay(r);
 });
-$("podRelayRetry").onclick=action(async()=>{
-  const r=room;
-  if(!r||r.admitted||r.host||r.capture||r.viaRelay)return;
+// An explicit request starts a bounded availability check. It never switches
+// the guest to a relay without a separate confirmation of that transport.
+function cancelRelayQuery(r){
+  const q=r.relayQuery;
+  if(!q)return;
+  r.relayQuery=null;
+  clearTimeout(q.next);clearTimeout(q.limit);
+  if(reachJob?.query===q)reachJob.cancel();
+  if(q.confirming&&promptBox.open)promptBox.close("cancel");
+  $("podRelayRetry").disabled=false;
+}
+function relayAvailableFor(r){
+  return room===r&&!r.closed&&!r.admitted&&!r.blocked&&!r.capture&&!r.host&&!r.viaRelay&&r.phase!=="waiting";
+}
+async function requestRelay(r){
+  if(!r||!relayAvailableFor(r)||r.relayQuery?.busy)return;
+  const q=r.relayQuery||{poll:0,sent:false};
+  const active=()=>relayAvailableFor(r)&&r.relayQuery===q;
+  r.relayQuery=q;q.busy=true;clearTimeout(q.next);
+  const end=note=>{
+    if(!active())return;
+    cancelRelayQuery(r);r.linkHint=note;updateRoom(r);
+  };
+  if(!q.message)q.message="Der Host wird nach einem Relay gefragt …";
   $("podRelayRetry").disabled=true;
+  updateRoom(r);
   try{
-    const result=await checkReach(r.code,true);
-    if(room!==r||r.admitted||r.capture||!result.message)return;
-    r.linkHint=result.message;updateRoom(r);
-    if(!result.relay)return;
-    if(!await askBefore("Über das Relay beitreten?","Der Host bietet den öffentlichen Testdienst von n0 in Europa an. Er erhält Netzwerkdaten und leitet verschlüsselten Ton, Bilder und Spuren weiter. Die Bildrate der Vorschau ist reduziert.","Über Relay beitreten"))return;
-    if(room!==r||r.admitted||r.capture)return;
+    const result=await checkReach(r.code,!q.sent,q);
+    if(!active())return;
+    if(!result.relay){
+      if(result.open===false||(!q.sent&&!result.open))return end(result.message||"Bitte die Verbindung prüfen.");
+      if(!q.sent){
+        q.sent=true;q.message=result.message;
+        q.limit=setTimeout(()=>end("Noch kein Relay verfügbar. Bitte den Host, unter „Gäste einladen“ ein Relay zu öffnen. Du kannst auch einen neuen Link eingeben."),60000);
+      }
+      // Only the first request notifies the host. Later checks carry no
+      // name, media or repeat request and stop on admission or leaving.
+      q.next=setTimeout(action(()=>{if(active())return requestRelay(r)}),[4000,7000,10000,15000,20000][Math.min(4,q.poll++)]);
+      updateRoom(r);return;
+    }
+    clearTimeout(q.limit);
+    q.message="Der Host hat das Relay geöffnet. Entscheide, ob du es nutzen möchtest.";
+    updateRoom(r);
+    q.confirming=true;
+    const ok=await askBefore("Über das Relay beitreten?","Der Host bietet den öffentlichen Testdienst von n0 in Europa an. Er erhält Netzwerkdaten und leitet verschlüsselten Ton, Bilder und Spuren weiter. Die Bildrate der Vorschau ist reduziert.","Über Relay beitreten",false);
+    q.confirming=false;
+    if(!active())return;
+    if(!ok)return end("Du hast das Relay nicht aktiviert. Die direkte Verbindung wird weiter versucht.");
+    cancelRelayQuery(r);
     for(const l of [...r.links.values()])releaseLink(r,l);
     clearTimeout(r.redial);clearTimeout(r.reopen);clearInterval(r.beat);
     const ws=r.socket;r.socket=null;ws?.close();r.online=false;r.signalHint=r.linkHint="";
     r.viaRelay=true;r.relayURL=fallbackHost;r.code=shortCode(r.code)+"-"+result.relay;
     openRelay(r);updateRoom(r,true);
-  }finally{$("podRelayRetry").disabled=false}
-});
+  }catch(e){
+    if(active())end("Der Host antwortet gerade nicht. Erneut verbinden oder neuen Link eingeben.");
+    else throw e;
+  }finally{if(r.relayQuery===q){q.busy=false;$("podRelayRetry").disabled=false}}
+}
+$("podRelayRetry").onclick=action(()=>requestRelay(room));
 function openRelay(r){
   if(room!==r||r.closed)return;
   const first=!r.relayWire;
@@ -239,6 +283,7 @@ function relayLink(r,link,id){
   if(!r.host)requestSeat(r,l);
 }
 function requestSeat(r,l){
+  cancelRelayQuery(r);
   clearTimeout(l.timeout);
   l.timeout=setTimeout(()=>{if(!l.admitted)lost(r,l)},130000);
   send(l,{kind:"join",name:r.name,resume:r.resume});

@@ -171,7 +171,7 @@
     }
 
     [hidden]{display:none!important}
-    :root{--signal:#633bd3;--key:#5536c5;--onkey:white;--ring:#502bb1}
+    :root{--signal:#633bd3;--key:#5536c5;--ring:#502bb1}
     :focus-visible{outline:3px solid var(--ring)!important;outline-offset:3px}
     :is(button,input,textarea,select){max-width:100%;min-width:0}
     button{touch-action:manipulation;justify-content:center;overflow-wrap:anywhere;transition:background-color .14s,transform .15s}
@@ -2506,9 +2506,10 @@ footer.legal #sourceOpen{color:var(--ink)}
       const promptBox=$("podConfirm");
       $("podNo").onclick=()=>promptBox.close("cancel");
       $("podYes").onclick=()=>promptBox.close("accept");
-      function askBefore(heading,details,verb) {
+      function askBefore(heading,details,verb,danger=true) {
         if(promptBox.open)return Promise.resolve(false);
         put("podQuestion",heading);put("podDetails",details);put("podYes",verb);
+        $("podYes").className=danger?"btn-danger":"btn-primary";
         promptBox.returnValue="";
         return new Promise(resolve=>{
           promptBox.onclose=()=>{
@@ -2560,7 +2561,7 @@ footer.legal #sourceOpen{color:var(--ink)}
         $("podListen").disabled=!mic || !!mic.busy || connecting;
       }
       function chooseRole(guest) {
-        if (guestRole!==guest) {$("podConsent").checked=false;say("")}
+        if (guestRole!==guest) {resetProbe();say("")}
         guestRole=guest;showRoute();
         $("podHostChoice").setAttribute("aria-pressed",String(!guest));
         $("podJoinChoice").setAttribute("aria-pressed",String(guest));
@@ -2593,7 +2594,8 @@ footer.legal #sourceOpen{color:var(--ink)}
           title("Podcast-Studio","Mehrspuraufnahme");
           const code=parseCode(location.hash);
           if (location.hash.startsWith("#podcast=")) {
-            $("podCode").value=code; chooseRole(true);
+            if(code!==$("podCode").value){$("podCode").value=code;resetProbe()}
+            chooseRole(true);
             if(!code) say("Die Einladung ist unvollständig. Bitte den Host um einen neuen Link.");
           }
           checkLobby();
@@ -2601,7 +2603,7 @@ footer.legal #sourceOpen{color:var(--ink)}
           await showArchive();
           await storageHint();
         } else {
-          clearMic(); $("podConsent").checked=false;
+          clearMic();resetProbe();
           if(changed)drawVisualizer();
           forgetHash();
         }
@@ -3412,7 +3414,7 @@ footer.legal #sourceOpen{color:var(--ink)}
       }
       function retryLink(r) {
         if(!r || r.closed || r.blocked)return;
-        r.attempt=0;r.linkHint="";r.signalHint="";
+        cancelRelayQuery(r);r.attempt=0;r.linkHint="";r.signalHint="";
         if(r.viaRelay){
           if(!r.relayWire||r.relayWire.closed||!r.relayWire.ep)openRelay(r);
           else if(!r.host&&!r.admitted){const l=r.links.get(r.hostId);if(l)releaseLink(r,l);r.relayWire.retryNow()}
@@ -3628,10 +3630,12 @@ footer.legal #sourceOpen{color:var(--ink)}
         const until=r.start===undefined?0:Math.ceil((r.start-now()-r.offset)/1000);
         const elapsed=r.endFrames!==undefined?r.endFrames/RATE:Math.max(0,(now()+r.offset-(r.start??(now()+r.offset)))/1000);
         if(rebuild)renderPeople(r);
-        const warning=r.signalHint||r.linkHint||"";
+        const warning=r.relayQuery?.message||r.signalHint||r.linkHint||"";
+        $("podOffline").classList.toggle("pending",!!r.relayQuery?.message);
         visible("podOffline",!!warning && !r.delivered&&!r.blocked);
         put("podConnectionHint",warning);
-        visible("podRelayRetry",!r.host&&!r.admitted&&!r.capture&&!r.viaRelay&&paths.relayOK());
+        visible("podRelayRetry",!r.host&&!r.admitted&&!r.capture&&r.phase!=="waiting"&&!r.viaRelay&&paths.relayOK());
+        put("podRelayRetry",r.relayQuery?.sent?"Relay jetzt prüfen":"Relay anfordern");
         visible("podGuestNew",!r.host&&!r.admitted&&!r.capture);
         updateStage(r);
         visible("podStart",r.host&&lobby);
@@ -4204,7 +4208,7 @@ footer.legal #sourceOpen{color:var(--ink)}
       function disposeRoom(r) {
         releasePod(r.project);
         if(promptBox.open)promptBox.close("cancel");
-        r.closed=true;
+        r.closed=true;cancelRelayQuery(r);
         clearTimeout(r.relayDeadline);r.relayWire?.end();closeStage(r);
         if(r.prepared)releasePrepared(r).catch(()=>{});
         for(const timer of ["heartbeat","ui","beat","reopen","redial","armTimer"])clearTimeout(r[timer]);
@@ -4233,7 +4237,7 @@ footer.legal #sourceOpen{color:var(--ink)}
         $("podLink").value="";put("podKey","");
         $("podQR").getContext("2d").clearRect(0,0,270,270);
         $("podCode").value="";
-        checkLobby();
+        resetProbe();
         view("podLobby");title("Podcast-Studio","Mehrspuraufnahme");
         if(!editNow)await showArchive();
         return true;

@@ -80,10 +80,28 @@ async function run(){
     assert.match(text,/Studio Zwei[^\n]*Sommerferien/i)
     assert.match(text,/Studio Zwei[^\n]*Berlin/i)
     assert.match(text,/Studio Zwei[^\n]*Einladung/i)
+    await guest.click("#podExit")
+    await guest.waitForSelector("#podLobby:visible")
+    await host.click("#podExit")
+    await host.waitForSelector("#podProjects button")
+    await host.reload()
+    await host.click("#podMode")
+    await host.locator("#podProjects button").first().click()
+    await host.waitForSelector("#podEditor:visible")
+    const reopened=(await download(host,"#podMd","wiederanzeige.md")).toString()
+    assert.equal(reopened,text,"Sprecher oder Text nach Neustart verändert")
+    await host.click("#podExit")
+    await host.waitForSelector("#podLobby:visible")
     assert.deepEqual(failures,[])
+    console.log("OK Beide Stimmen vor und nach erneutem Laden")
   } finally{
-    await Promise.all(instances.map(c=>c.close()))
-    fs.rmSync(root,{recursive:true,force:true})
+    broker.clear()
+    const failures=[]
+    for(const context of instances){
+      try{await context.close()}catch(e){failures.push(e)}
+    }
+    fs.rmSync(root,{recursive:true,force:true,maxRetries:3})
+    if(failures.length)throw failures[0]
   }
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

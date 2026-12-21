@@ -1,4 +1,5 @@
 #podKey,#podConnectionHint,#podProbeResult,#podStage,#podMessages,#podMotionFiles {overflow-wrap:anywhere}
+#podOffline.pending {background:var(--pale);color:var(--deep)}
 #podRoom [data-ready=no] .p-label {background:var(--pale);color:var(--ink)}
 #podNetworkChoice,#podVision {min-width:0}
 #podNetworkChoice .p-sub:empty,#podSceneHint:empty {display:none}

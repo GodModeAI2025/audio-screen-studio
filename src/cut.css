@@ -3,7 +3,7 @@
 #cutDialog[open]{display:flex;flex-direction:column}
 #cutDialog *{min-width:0}
 #cutDialog [hidden]{display:none!important}
-#cutDialog ::selection{background:var(--brand);color:white}
+#cutDialog ::selection{background:var(--brand);color:var(--surface)}
 #cutPage{padding:clamp(.65rem,2vw,1.5rem);overflow:auto;overscroll-behavior:contain}
 #cutPage.drag{outline:3px dashed var(--brand);outline-offset:-6px}
 .cut-head,.cut-row,.cut-line{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
