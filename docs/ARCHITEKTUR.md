@@ -56,3 +56,9 @@ Die zweite Version der Podcast-Datenbank ergänzt die Stores `shots` und `shot-p
 Für die beidseitig freigegebene Nachlieferung gibt es pro Host-Gast-Paar eine unabhängige lokale Kennung. Sie fehlt in Einladungen und Exporten. Neue Übertragungen nutzen den letzten gespeicherten Block als Vergleichspunkt. Nach einem Absturz können Mediencontainer ohne abschließende Metadaten unlesbar sein. Die App kann nur empfangene Bytes sichern und keine verlorenen Samples rekonstruieren.
 
 Das Schnittstudio führt eine eigene Datenbank mit unveränderlichen 48-kHz-Quellen, einem Projektindex und einer revisionsgeprüften Schnittliste. Vorschau und Export verwenden denselben DSP-Worker, inklusive Automationskurven und Effektspeicher. Die Datei mit der Endung `.studio` enthält die aktuelle Schnittliste und PCM-Abschnitte mit SHA-256-Prüfsummen. Ein Import legt eine neue Kennung an und prüft Verweise und Abschnittsgrenzen vor dem Speichern.
+
+## Wechsel aus einer blockierten Direktverbindung
+
+Der Gast fordert das zusätzliche Relay ausdrücklich an. Bestätigt der Host die Anfrage, folgen für höchstens eine Minute einzelne signierte Abfragen mit wachsendem Abstand. Sie fragen nach der Verfügbarkeit und fordern den Host nicht wiederholt zum Öffnen auf. Jede Antwort ist an die jeweilige Zufallsabfrage, die Verfügbarkeit des Raums und die Kennung des angebotenen Endpunkts gebunden. Die Gastseite zeigt ein Dialogfenster, bevor sie den öffentlichen Dienst für diesen Wechsel aufruft.
+
+Die Abfrage gehört zum jeweiligen Beitrittsversuch. Bei Einlass über den direkten Weg, aktivem Neuverbinden, Wechsel des Links oder Verlassen des Raums werden offene Abfragen und Zeitgeber beendet. Die Raumprüfung in der Vorbereitung verwirft veraltete Antworten. Für einen von Anfang an gewählten Relay-Link gelten die separat im Beitrittsformular beschriebenen Verbindungsbedingungen.

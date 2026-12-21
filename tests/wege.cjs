@@ -13,7 +13,11 @@ async function run(){
  let g,h
  try{
   h=await participant(both?w:b,381,base+"#podcast",1280)
-  g=await participant(w||b,611,base+"#podcast",390)
+  g=await participant(w||b,611,base+"#podcast",args.includes("--small")?320:390)
+  if(args.includes("--small"))await g.emulateMedia({colorScheme:"dark"})
+  const relayRequests=[]
+  g.on("websocket",s=>{if(new URL(s.url()).hostname.endsWith("iroh.link"))relayRequests.push("socket")})
+  g.on("request",r=>{if(new URL(r.url()).hostname.endsWith("iroh.link"))relayRequests.push("request")})
   await pictures(h,0);await pictures(g,1)
   await h.fill("#podTitle","Folge Alpha")
   if(relay)await h.selectOption("#podRoute","relay")
@@ -49,19 +53,65 @@ async function run(){
     await h.waitForFunction(()=>document.getElementById("podRelayStatus").textContent.includes("bittet"))
     await g.waitForFunction(()=>document.getElementById("podConnectionHint").textContent.includes("erhalten"))
     assert.equal(await h.locator('[data-accept]').count(),0)
+    assert.equal(await g.isVisible("#podOffline.pending"),true)
+    assert.equal(await g.innerText("#podRelayRetry"),"Relay jetzt prüfen")
+    assert.deepEqual(relayRequests,[])
+    await screenshot(g,"wartet-auf-relay")
     if(extra){
+      if(args.includes("--leave")){
+        await g.click("#podGuestNew")
+        await g.waitForSelector("#podCode:visible")
+        assert.equal(await g.inputValue("#podCode"),"")
+        assert.equal(await g.innerText("#podProbeResult"),"")
+        assert.equal(await g.isChecked("#podConsent"),false)
+        assert.ok(await g.evaluate(()=>mics.length&&mics.every(({d})=>d.stream.getTracks().every(t=>t.readyState==="ended"))))
+      }
       await h.click("#podRelayOffer")
-      await h.click("#podYes")
+      await h.click("#podConfirm #podYes.btn-primary")
       await h.waitForFunction(()=>document.querySelector("#podKey").textContent.length===84,null,{timeout:24000})
       await inspectQr(h,await h.inputValue("#podLink"))
-      await g.click("#podRelayRetry")
-      await g.click("#podYes")
+      if(args.includes("--leave")){
+        await g.waitForTimeout(5100)
+        assert.deepEqual(relayRequests,[])
+        assert.equal(await h.locator("[data-accept]").count(),0)
+        assert.equal(await g.isVisible("#podConfirm"),false)
+        assert.equal(await g.isDisabled("#podProbe"),true)
+        assert.equal(await g.isVisible("#podCode"),true)
+        assert.deepEqual(errors,[])
+        console.log("OK Verlassen vor dem Relay-Angebot, Mikrofon aus, kein Zugriff")
+        return
+      }
+      if(args.includes("--manual")&&!await g.isVisible("#podConfirm"))await g.click("#podRelayRetry")
+      await g.waitForSelector("#podConfirm:visible",{timeout:45000})
+      assert.deepEqual(relayRequests,[])
+      assert.equal(await h.locator("[data-accept]").count(),0)
+      await screenshot(g,"relay-angebot")
+      if(args.includes("--cancel")){
+        await g.click("#podNo");await g.waitForSelector("#podConfirm",{state:"hidden"})
+        await g.waitForTimeout(5000);assert.deepEqual(relayRequests,[])
+        assert.equal(await g.innerText("#podRelayRetry"),"Relay anfordern")
+        assert.equal(await h.locator("[data-accept]").count(),0)
+        await g.click("#podRelayRetry")
+        await g.waitForSelector("#podConfirm:visible",{timeout:20000})
+        assert.deepEqual(relayRequests,[])
+      }
+      await g.click("#podConfirm #podYes.btn-primary")
     }else{
+      if(args.includes("--timeout")){
+        await g.waitForFunction(()=>document.querySelector("#podConnectionHint").textContent.includes("Noch kein Relay"),null,{timeout:71000})
+        assert.equal(await g.innerText("#podRelayRetry"),"Relay anfordern")
+        assert.deepEqual(relayRequests,[])
+        console.log("Kontrollierte Wartezeit abgelaufen, kein Zugriff auf das Relay")
+      }
       await g.evaluate(()=>restoreRTC())
       await g.click("#podReconnect")
     }
   }
   await admit(h,g);await waitReady(h,2)
+  if(extra||relay)assert.ok(relayRequests.length>0)
+  else assert.deepEqual(relayRequests,[])
+  assert.equal(await g.isVisible("#podOffline"),false)
+  assert.equal(await g.isVisible("#podConfirm"),false)
   await h.click("#podCamSwitch");await see(g,'#podStage [data-own=false]',0)
   await h.click("#podCamSwitch")
   await g.waitForSelector("#podStage [data-own=false]",{state:"detached"})

@@ -202,3 +202,21 @@ node tests/studio.cjs --live --mixed
 node tests/wege.cjs --live --relay
 node tests/wege.cjs --live --fallback
 ```
+
+## Beitritt auf kleinen Displays und zeitlich begrenzte Relay-Anfrage
+
+Für die folgenden Tests wird ausschließlich die HTML-Datei geöffnet. Die erste und zweite Zeile verwenden eine kontrollierte Vermittlung ohne öffentlichen Dienst. Die dritte prüft die Wartezeit von einer Minute und die anschließende Direktverbindung. Für die letzten drei Zeilen werden öffentliche Verbindungen und synthetische Quellen verwendet.
+
+```sh
+node tests/ansicht.cjs
+node tests/ansicht.cjs --webkit --file
+node tests/wege.cjs --timeout --file --small
+node tests/wege.cjs --live --fallback --both-webkit --small --cancel
+node tests/wege.cjs --live --fallback --mixed --manual
+node tests/wege.cjs --live --fallback --mixed --leave
+```
+
+- **Lesbarkeit** – je Browser 48 Ansichten mit 320, 390, 820 und 1.440 CSS-Pixeln, normaler und vergrößerter Schrift, heller und dunkler Darstellung. Nach dem Wechsel in die Schnittansicht prüft das Programm die tatsächliche Textauswahl und deren Kontrast.
+- **Verbindung** – der Host antwortet, während die direkte Medienverbindung im Test gezielt blockiert wird. Die Gastansicht zeigt „Nicht verbunden“. Die Anfrage geht an den Host. Öffnet er das Relay, erscheint die Zustimmung ohne weiteren Tastendruck. Die manuelle Zwischenprüfung bleibt möglich.
+- **Einwilligung** – der Gast ruft das angebotene Relay erst nach Zustimmung auf. Ablehnen führt zu keinem Beitritt. Der Test fordert es noch einmal an und prüft nach Zustimmung die Kontrolltöne an beiden Ausgängen und in der exportierten Folge. Beim Wechsel zu einer anderen Einladung wird das Mikrofon beendet. Die alte Einladung, das Prüfergebnis und die Zustimmung werden zurückgesetzt. Ein späteres Angebot öffnet keinen Dialog mehr.
+- **Grenzen** – die Testgeräte sind simuliert. Der Netztest mit zwei WebKit-Browsern belegt den Relay-Weg auf einem Rechner. Er sagt nichts über jede Mobilfunkverbindung, echtes iOS oder die Verfügbarkeit des öffentlichen Dienstes aus.
