@@ -1,0 +1,56 @@
+#podKey,#podConnectionHint,#podProbeResult,#podStage,#podMessages,#podMotionFiles {overflow-wrap:anywhere}
+#podRoom [data-ready=no] .p-label {background:var(--pale);color:var(--ink)}
+#podNetworkChoice,#podVision {min-width:0}
+#podNetworkChoice .p-sub:empty,#podSceneHint:empty {display:none}
+#podVision summary {display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:650;gap:.45rem}
+#podVision summary:before {content:'›';font-size:1.55rem;color:var(--brand);transform-origin:center}
+#podVision[open] summary:before {transform:rotate(90deg)}
+#podScene .p-tools select,#podScene .p-tools button {flex-grow:1;max-width:100%}
+#podVision>div {padding:.6rem 0}
+#podTestVideo {background:#12131c;border-radius:1rem;width:100%;max-height:17rem;object-fit:contain;transform:scaleX(-1)}
+#podScene h4,#podScene h3 {margin:0}
+#podScene {--scene:#5835bb;gap:.85rem}
+#podScene[data-tone=meer]{--scene:#146054}
+#podScene[data-tone=abend]{--scene:#9c3351}
+#podScene[data-tone=graphit]{--scene:#313743}
+#podStudioLabel{box-shadow:inset .3rem 0 var(--scene);padding-left:.9rem}
+.vs-stage {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:.75rem}
+#podScene{container-type:inline-size}
+@container (min-width:36rem){
+  .vs-stage:has(> :nth-child(4 of [data-screen=false])) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (min-width:56rem){
+  .vs-stage:has(> [data-screen=true]):has(> :nth-child(4 of [data-screen=false])):not(:has(> [data-large=true][data-screen=false])) {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.vs-stage .vs-person{position:relative;display:grid;place-items:center;overflow:hidden;padding:0;border:0;border-radius:1rem;background:#0d0e17;min-width:0;min-height:8rem;isolation:isolate}
+.vs-stage .vs-person:is(:hover,:active){background:#161720}
+.vs-stage .vs-person:is([data-screen=true],[data-large=true],:only-child){grid-column:1/-1}
+.vs-person :is(video,img){display:block;width:100%;max-height:46vh;min-height:6rem;object-fit:contain;pointer-events:none}
+.vs-person[data-large=true] :is(video,img),.vs-person[data-screen=true] :is(video,img){max-height:70vh}
+.vs-person[data-own=true][data-screen=false] video{transform:scaleX(-1)}
+.vs-person span{position:absolute;bottom:.6rem;left:.6rem;padding:.3rem .7rem;border-radius:.65rem;background:var(--scene);color:white;max-width:calc(100% - 1.2rem);font-size:.875rem;overflow-wrap:anywhere}
+.vs-person[data-screen=true] span{position:static;margin:.3rem}
+#podChat,#podTele{border-radius:1rem;padding:1rem;background:var(--bg);min-width:0}
+#podMessages {list-style:none;padding:0;margin:0;max-height:18rem;overflow:auto;overscroll-behavior:contain}
+#podMessages li {border-bottom:1px solid var(--rule);padding:.5rem 0;white-space:pre-wrap}
+#podMessages strong{display:block;color:var(--brand);font-weight:650}
+#podScript {background:var(--surface);width:100%;border:1px solid var(--rule);border-radius:.7rem;line-height:1.5;padding:.75rem;font-size:1.6875rem;resize:vertical;min-height:5rem;max-height:49vh;scrollbar-gutter:stable;overflow:auto}
+#podTele.float{position:fixed;inset:max(.5rem,env(safe-area-inset-top)) 0 auto;z-index:60;width:min(48rem,96vw);margin-inline:auto;max-height:75dvh;overflow:auto;box-shadow:0 .6rem 3rem #14102044;border:1px solid var(--rule)}
+#podTransfer {padding:.8rem;border-radius:.8rem;background:var(--surface)}
+#podInvite .p-invite {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#podInvite #podQR {width:min(230px,100%);height:auto;justify-self:center}
+#podRoom #podKey {overflow-wrap:anywhere;white-space:normal}
+#podKey.long {font-size:.86rem}
+.vs-recording {display:grid;gap:.6rem;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.vs-recording video {width:100%;max-height:16rem;border-radius:.7rem;background:#13141e}
+.vs-recording section {min-width:0;display:grid;align-content:start;gap:.6rem}
+@media(max-width:600px){
+ #podInvite .p-invite,.vs-recording{grid-template-columns:minmax(0,1fr)}
+ #podInvite #podQR {max-width:240px}
+ #podChat,#podTele{padding:.75rem}
+ #podScene>.p-between>.p-tools {width:100%}
+ #podScene>.p-between>.p-tools>*{flex:1}
+ #podScene>.p-between>.p-tools select{flex-basis:100%}
+ #podScene .p-tools button {max-width:100%;white-space:normal}
+}
+@media(prefers-reduced-motion:no-preference){.vs-person{animation:appearStudio .24s ease-out}@keyframes appearStudio{from{opacity:0;transform:translateY(3px)}}}

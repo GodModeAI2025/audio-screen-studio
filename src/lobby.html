@@ -1,0 +1,40 @@
+<div class="p-divider"></div>
+<div class="p-stack" id="podNetworkChoice">
+  <label id="podRouteBox">Verbindung
+    <select id="podRoute">
+      <option value="direct">Direkt · WebRTC</option>
+      <option value="relay">Relay · bei blockiertem WebRTC</option>
+    </select>
+  </label>
+  <div class="p-tools" id="podReach" hidden>
+    <button type="button" id="podProbe">Raum prüfen</button>
+    <span class="p-sub">Ohne Mikrofon und Kamera</span>
+  </div>
+  <p class="p-sub" id="podProbeResult" role="status"></p>
+  <div class="p-stack" id="podRelayInfo" hidden>
+    <label>Eigener iroh-Relay (optional)
+      <input type="url" autocomplete="off" id="podRelayUrl" placeholder="https://relay.example" maxlength="255">
+    </label>
+    <p class="p-sub">Tragt auf beiden Seiten dieselbe Adresse ein. Ohne eigene Adresse nutzt ihr den öffentlichen Testdienst von n0 in Europa. Dieser sieht Netzwerkdaten und leitet verschlüsselte Daten weiter. Er kann die Geschwindigkeit begrenzen. Nutzt für Produktionen einen eigenen Dienst.</p>
+  </div>
+  <p class="p-sub" id="podPathInfo"></p>
+</div>
+<details id="podVision" class="vs-disclosure">
+  <summary>Bild und Studio einrichten</summary>
+  <div class="p-stack">
+    <video id="podTestVideo" muted playsinline hidden aria-label="Lokale Kameravorschau"></video>
+    <label>Kamera<select id="podCamera"><option value="">Systemstandard</option></select></label>
+    <label>Lokale Bildqualität<select id="podQuality">
+      <option value="720">HD · 720p</option><option value="1080">Full HD · 1080p</option><option value="2160">Ultra HD · 2160p</option><option value="480">Datensparend · 480p</option>
+    </select></label>
+    <button type="button" id="podCameraCheck">Kamera testen</button>
+    <p class="p-sub" id="podCameraInfo" role="status">Die Kamera bleibt aus, bis du sie einschaltest. Ein eingeschaltetes Bild wird nach dem Einlass geteilt und bei Aufnahme als eigene Videospur gesichert.</p>
+    <div class="p-fields">
+      <label>Sendungsname<input id="podShowName" maxlength="64" placeholder="Studio"></label>
+      <label>Akzent<select id="podAccent"><option value="violett">Violett</option><option value="meer">Meer</option><option value="abend">Abendrot</option><option value="graphit">Graphit</option></select></label>
+    </div>
+    <label>Studioansicht<select id="podPresetView"><option value="grid">Mosaik</option><option value="focus">Großes Bild</option><option value="voice">Nur Pegel</option></select></label>
+    <div class="p-tools"><button type="button" id="podPresetSave">Auswahl merken</button><button type="button" id="podPresetClear">Voreinstellung löschen</button></div>
+    <p id="podPresetHint" class="p-sub" role="status">Du kannst Geräte, Qualität und Ansicht auf diesem Gerät speichern. Der Zugriff auf Kamera und Mikrofon bleibt manuell.</p>
+  </div>
+</details>

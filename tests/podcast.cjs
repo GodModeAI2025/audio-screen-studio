@@ -52,7 +52,8 @@ async function participant(browser, freq, url=base, width=1200) {
   await c.addInitScript(fakeMic,freq)
   if(!live)await c.routeWebSocket(/^wss:/,signalling)
   if(!process.env.PODCAST_URL) await c.route(/^https?:/,r=>r.request().url().split("#")[0]===web?
-    r.fulfill({contentType:"text/html",body:source}):r.abort())
+    r.fulfill({contentType:"text/html",body:source}):live&&/^https:\/\/euc1-1\.relay\.n0\.iroh\.link\/ping(?:\?|$)/.test(r.request().url())?
+      r.continue():r.abort())
   const p=await c.newPage()
   p.setDefaultTimeout(10500)
   p.on("pageerror",err=>{errors.push(err.message);console.error(err.message)})

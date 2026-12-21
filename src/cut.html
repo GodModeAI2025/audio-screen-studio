@@ -1,0 +1,116 @@
+<dialog id="cutDialog" aria-labelledby="cutTitle">
+  <header class="cut-head">
+    <div><h2 id="cutTitle">Schnittstudio</h2><p id="cutStatus" role="status">Die Originale bleiben unverändert.</p></div>
+    <div class="cut-row">
+      <button id="cutBack" hidden>Projekte</button>
+      <button id="cutShare" class="btn-primary" aria-expanded="false" aria-controls="cutDelivery" hidden>Exportieren</button>
+      <button id="cutClose" aria-label="Fertig · Schnittstudio schließen" autofocus>Fertig</button>
+    </div>
+  </header>
+  <div id="cutPage">
+    <section id="cutHome">
+      <div class="cut-intro">
+        <svg viewBox="0 0 360 128" aria-hidden="true" focusable="false">
+          <defs><linearGradient id="ceFade"><stop stop-color="#bdb1ff"/><stop offset="1" stop-color="#8feddf"/></linearGradient></defs>
+          <g stroke="url(#ceFade)" stroke-width="5.5" stroke-linecap="round" fill="none">
+            <path d="M5 61v6m10-9v12m10-16v20m10-30v40m10-28v16m10-24v32m10-58v84m10-70v56m10-30v4m10-12v20m10-27v34m10-39v44m10-57v70m10-58v46m10-38v30m10-24v18m10-39v60m10-76v92m10-68v44m10-37v30m10-22v14m10-27v40m10-33v26m10-38v50m10-68v86m10-65v44m10-49v54m10-35v16m10-24v32m10-23v14m10-11v8m10-22v36m10-45v54m10-46v38m10-27v16m10-10v4"/>
+          </g>
+          <path d="M185 10v108m-4-108h8l-4 8z" stroke="#fff" fill="#fff" stroke-width="2"/>
+        </svg>
+        <div><h3>Dein Ton, präzise geschnitten.</h3>
+          <p>Ziehe eine oder mehrere Audio- oder Videodateien hierher. Jede Tonspur bleibt einzeln bearbeitbar. Gespeichert wird in diesem Browser.</p>
+          <div class="cut-row"><button id="cutNew">Dateien auswählen</button><button id="cutEmpty">Leeres Projekt</button></div>
+        </div>
+      </div>
+      <div class="cut-row">
+        <label class="cut-grow">Projekte durchsuchen<input type="search" id="cutSearch" placeholder="Titel, Stichwort oder Spur"></label>
+        <label>Ansicht<select id="cutFilter"><option value="">Alle Projekte</option><option value="fav">Favoriten</option><option value="many">Mehrere Spuren</option><option value="chapter">Mit Kapiteln</option><option value="recent">Letzte sieben Tage</option></select></label>
+        <button id="cutSmartSave">Suche merken</button><button id="cutSmartDelete" hidden>Suche löschen</button>
+      </div>
+      <div id="cutShelf"></div>
+      <div class="cut-row">
+        <button id="cutLoad">Projektdatei öffnen</button>
+        <label>Vorlage<select id="cutModel"></select></label>
+        <button id="cutFromModel">Mit Vorlage starten</button><button id="cutDeleteModel">Vorlage entfernen</button>
+      </div>
+      <p class="cut-note">Ein Schnittprojekt besitzt eigene Kopien der Tonspuren. Sichere wichtige Arbeit zusätzlich als Projektdatei, bevor du Browserdaten löschst.</p>
+    </section>
+    <section id="cutDesk" hidden>
+      <section id="cutDelivery" class="cut-panel" aria-label="Ausgabe" hidden>
+        <div class="cut-row"><h3>Ausgabe</h3><button id="cutDeliveryClose">Zurück zum Schnitt</button></div>
+        <div class="cut-row">
+          <label>Format<select id="cutFormat">
+            <option value="wav">WAV · 16 Bit</option><option value="mp3">MP3 mit Kapiteln</option><option value="caf">CAF · PCM</option>
+            <option value="m4a">M4A · in Echtzeit</option><option value="video">Video mit Titelbild · in Echtzeit</option>
+            <option value="stems">Einzelspuren als WAV · ZIP</option><option value="chapters">Podcast-Kapitel · JSON</option>
+            <option value="project">Projekt mit allen Quellen</option>
+          </select></label>
+          <label>Quelle<select id="cutScope"><option value="mix">Gesamtmix</option><option value="one">Ausgewählte Spur</option></select></label>
+          <label>Bereich<select id="cutRange"><option value="full">Ganzes Projekt</option><option value="mark">Markierung</option></select></label>
+          <label>Kanäle<select id="cutChannels"><option value="2">Stereo</option><option value="1">Mono</option></select></label>
+          <label>Abtastrate<select id="cutHz"><option value="48000">48 kHz</option><option value="44100">44,1 kHz</option></select></label>
+          <label>Bitrate<select id="cutQuality"><option>128</option><option selected>192</option><option>256</option><option>320</option></select></label>
+          <label class="cut-flag"><input type="checkbox" id="cutPeak" checked>Pegel auf −1 dBFS</label>
+        </div>
+        <div class="cut-row"><button type="button" class="btn-primary" id="cutRender">Datei sichern</button><button id="cutRenderCancel" hidden>Abbrechen</button><progress id="cutProgress" max="1" aria-label="Export" hidden></progress><p class="cut-note" id="cutOutputHint"></p></div>
+      </section>
+      <div class="cut-row cut-meta">
+        <label class="cut-grow">Projektname<input id="cutName" maxlength="96" required></label>
+        <label>Stichwörter<input id="cutTags" maxlength="220" placeholder="Interview, Staffel 1"></label>
+        <button id="cutFav" aria-pressed="false">Favorit</button>
+        <button id="cutAdd">Dateien hinzufügen</button><button id="cutTemplate">Als Vorlage merken</button>
+      </div>
+      <div class="cut-deck">
+        <div class="cut-row cut-controls">
+          <button id="cutZero" title="Zum Anfang" aria-label="Zum Anfang">|◀</button>
+          <button id="cutPlay" class="btn-primary">Abspielen</button>
+          <button id="cutPause" hidden>Pause</button>
+          <output id="cutPosition" aria-live="off">00:00:00.000</output>
+          <select id="cutRate" aria-label="Abspieltempo"><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+          <label class="cut-flag"><input id="cutLoop" type="checkbox">Bereich loopen</label>
+          <div class="cut-row"><button id="cutUndo">Rückgängig</button><button id="cutRedo">Wiederholen</button></div>
+        </div>
+        <input id="cutScrub" type="range" min="0" max="1" step="1" value="0" aria-label="Abspielposition im Schnittstudio">
+        <div class="cut-row">
+          <span id="cutLength" class="cut-note"></span>
+          <button id="cutOut" aria-label="Zeitachse verkleinern">−</button><button id="cutFit">Alles zeigen</button><button id="cutIn" aria-label="Zeitachse vergrößern">+</button>
+          <label class="cut-flag"><input type="checkbox" id="cutRipple">Lücke schließen</label>
+          <label class="cut-flag"><input type="checkbox" id="cutLockstep">Alle Spuren schneiden</label>
+        </div>
+        <div id="cutScroll" tabindex="0" role="region" aria-label="Mehrspur-Zeitachse">
+          <div id="cutCanvas"><div id="cutRuler"></div><div id="cutTracks"></div><div id="cutSelection"></div><div id="cutHead"></div></div>
+        </div>
+        <div class="cut-row">
+          <button id="cutMarkIn">Von hier</button><label>Von (s)<input type="number" step="any" min="0" id="cutFrom"></label>
+          <button id="cutMarkOut">Bis hier</button><label>Bis (s)<input type="number" step="any" min="0" id="cutTo"></label>
+          <button id="cutMarkAll">Clip markieren</button><button id="cutClear">Aufheben</button>
+        </div>
+        <div class="cut-row cut-edits">
+          <button id="cutSplit">Teilen</button><button id="cutCopy">Kopieren</button><button id="cutSnip">Ausschneiden</button><button id="cutPaste">Einfügen</button><button id="cutKeep">Auf Bereich kürzen</button>
+          <button id="cutSilence">Stille einsetzen</button><button id="cutRemove">Entfernen</button>
+        </div>
+      </div>
+      <p class="cut-note">Klicke in die Welle, um die Position zu setzen. Ziehe einen Clip am Namen oder verschiebe ihn über „Start“. Leertaste spielt ab, S teilt, I und O markieren den Bereich. Rückgängig bleibt beim Schließen erhalten.</p>
+      <div class="cut-row" id="cutPickers">
+        <label class="cut-grow">Spur<select id="cutTrack"></select></label>
+        <label class="cut-grow">Clip<select id="cutClip"></select></label>
+        <button id="cutTrackAdd">Neue Spur</button><button id="cutTrackRemove">Spur entfernen</button>
+      </div>
+      <div id="cutParameters"></div>
+      <details class="cut-panel" open>
+        <summary>Kapitel und Lesezeichen</summary>
+        <form class="cut-row" id="cutChapterForm">
+          <label class="cut-grow">Titel<input id="cutChapterName" required maxlength="180"></label>
+          <label>Art<select id="cutChapterKind"><option value="chapter">Kapitel</option><option value="memo">Private Marke</option></select></label>
+          <label>Link (optional)<input id="cutChapterLink" type="url" placeholder="https://" maxlength="512"></label>
+          <button class="btn-pale">Hier setzen</button>
+        </form>
+        <div class="cut-row"><button id="cutArtwork">Titelbild wählen</button><button id="cutNoArt" hidden>Titelbild entfernen</button><img id="cutThumb" hidden alt="Titelbild"></div>
+        <div id="cutMarks"></div>
+      </details>
+    </section>
+    <input type="file" id="cutFiles" accept="audio/*,video/*,.wav,.flac,.mp3,.ogg,.m4a,.mp4,.webm" multiple hidden>
+    <input type="file" id="cutPicture" accept="image/png,image/jpeg,image/webp" hidden>
+    <input type="file" id="cutArchive" accept=".studio,application/octet-stream" hidden>
+  </div>
+</dialog>

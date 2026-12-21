@@ -1,0 +1,12 @@
+<dialog id="podReturn" aria-labelledby="podReturnTitle">
+  <div class="dlg-head"><h3 id="podReturnTitle">Spuren nachliefern</h3></div>
+  <div class="dlg-body p-stack">
+    <strong id="podReturnName"></strong>
+    <p id="podReturnHelp"></p>
+    <p class="p-sub">Beide öffnen auf ihrem bisherigen Gerät dieselbe Folge. Der Abgleich nutzt nur die vor Ort gespeicherte Zuordnung. Kamera und Mikrofon bleiben aus.</p>
+    <label>Verbindungsweg<select id="podReturnPath"><option value="direct">Direkt · PeerJS und STUN</option><option value="relay">Über das öffentliche Test-Relay von n0</option></select></label>
+    <label id="podReturnAddrLabel" hidden>Relay-Adresse der Nachlieferung<input type="text" spellcheck="false" maxlength="64" id="podReturnAddr" autocomplete="off"></label>
+    <p id="podReturnText" role="status" class="p-sub"></p>
+    <div class="p-tools"><button id="podReturnClose">Schließen</button><button id="podReturnStart" class="btn-primary">Abgleich starten</button></div>
+  </div>
+</dialog>
